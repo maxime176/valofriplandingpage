@@ -1,0 +1,11 @@
+# GitHub Pages : ne publier que les pages du site, pas les outils de développement.
+exclude:
+  - tests
+  - scripts
+  - styles
+  - node_modules
+  - package.json
+  - package-lock.json
+  - playwright.config.js
+  - tailwind.config.js
+  - README.md
