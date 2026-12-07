@@ -99,12 +99,15 @@ function resultat(g) {
     ${retirees(c.retirees)}`;
 }
 
-/** @param {Piece[]} pieces */
-function liste(pieces) {
+/**
+ * Vue liste des pièces (aussi utilisée par Analyses › Pièces, avec la colonne Carton).
+ * @param {Piece[]} pieces @param {{carton?: boolean}} [opts]
+ */
+export function liste(pieces, { carton = false } = {}) {
   return `
     <div class="table-defile">
       <table class="tableau cc-table">
-        <thead><tr><th>Photo</th><th>Référence</th><th>Scannée le</th><th>Catégorie</th><th>Marque</th><th>Taille</th><th>Genre</th>
+        <thead><tr><th>Photo</th><th>Référence</th>${carton ? '<th>Carton</th>' : ''}<th>Scannée le</th><th>Catégorie</th><th>Marque</th><th>Taille</th><th>Genre</th>
           <th>Couleurs</th><th>État</th><th>Sorting reason</th><th class="num">Prix v0</th><th class="num">Prix v2</th><th class="num">Défauts</th>
           <th>Mouvement</th><th>Remarque</th></tr></thead>
         <tbody>${pieces.map((p) => {
@@ -112,7 +115,7 @@ function liste(pieces) {
           const { mouvement, remarque } = etiquettes(p);
           return `<tr>
           <td>${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener"><img class="vignette" src="${esc(photo)}" alt="" loading="lazy"></a>` : ''}</td>
-          <td>${lienFiche(p.ref)}</td>
+          <td>${lienFiche(p.ref)}</td>${carton ? `<td>${esc(p.carton)}</td>` : ''}
           <td>${esc(fmtDateHeure(p.scanne, true))}</td>
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${esc(p.taille)}</td><td>${esc(p.genre)}</td>
           <td>${esc(p.couleursBrutes || '–')}</td><td>${esc(p.etat)}</td><td>${esc(p.sortingReason)}</td>
@@ -123,8 +126,8 @@ function liste(pieces) {
     </div>`;
 }
 
-/** @param {Piece[]} pieces */
-function galerie(pieces) {
+/** Vue galerie des pièces (aussi utilisée par Analyses › Pièces). @param {Piece[]} pieces */
+export function galerie(pieces) {
   return `<div class="galerie">${pieces.map((p) => {
     const photo = urlSure(p.photo);
     const { mouvement, remarque } = etiquettes(p);

@@ -4,21 +4,25 @@ import {
 } from './analyses.js';
 import { esc, fmtInt, fmtKg, fmtPct, lienTrosort, telechargerCsv } from './format.js';
 import { carte, fmtDec, tableCroisee } from './ui.js';
+import { galerie, liste } from './page-carton.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
 /** @typedef {import('./core.js').Piece} Piece */
 
 const ONGLETS = /** @type {const} */ ([
-  ['matieres', 'Matières'], ['defauts', 'Défauts'], ['types', 'Types'], ['marques', 'Marques'],
+  ['pieces', 'Pièces'], ['matieres', 'Matières'], ['defauts', 'Défauts'], ['types', 'Types'], ['marques', 'Marques'],
   ['tailles', 'Tailles et genres'], ['prix', 'Prix'], ['machine', 'Précision de la machine'],
 ]);
+/** Nombre de pièces ajoutées à chaque « Afficher plus ». */
+const PAR_PAGE = 100;
 /** Onglet ouvert et réglages, gardés le temps de la session. */
-const etatPage = { onglet: 'matieres', minMarques: 5, cumul: false };
+const etatPage = { onglet: 'pieces', minMarques: 5, cumul: false, vue: /** @type {'liste' | 'galerie'} */ ('liste'), affichees: PAR_PAGE };
 
 /** @param {Gisement} g @param {Etat} etat */
 export function pageAnalyses(g, etat) {
   const ps = g.filtrer(etat.filtres);
+  etatPage.affichees = PAR_PAGE; // nouvelle sélection : on repart des 100 premières pièces
   return `
     <h1>Analyses</h1>
     <p class="lead">Le gisement thème par thème, les catégories côte à côte. Utilisez les filtres pour isoler une catégorie.</p>
@@ -39,7 +43,10 @@ export function monterAnalyses(root, g, signal, etat) {
   root.addEventListener('click', (ev) => {
     const cible = /** @type {HTMLElement} */ (ev.target);
     const onglet = cible.closest('[data-onglet]');
-    if (onglet instanceof HTMLElement) { etatPage.onglet = /** @type {string} */ (onglet.dataset.onglet); afficher(); }
+    if (onglet instanceof HTMLElement) { etatPage.onglet = /** @type {string} */ (onglet.dataset.onglet); etatPage.affichees = PAR_PAGE; afficher(); }
+    const vue = cible.closest('[data-vue]');
+    if (vue instanceof HTMLElement) { etatPage.vue = /** @type {'liste' | 'galerie'} */ (vue.dataset.vue); afficher(); }
+    if (cible.closest('#an-plus')) { etatPage.affichees += PAR_PAGE; afficher(); }
     if (cible.closest('#an-export')) exporter(g.filtrer(etat.filtres));
   }, { signal });
   root.addEventListener('change', (ev) => {
@@ -54,6 +61,7 @@ function contenu(g, etat, ps) {
   const u = etat.unite;
   if (!ps.length) return '<p class="info">Aucune pièce ne correspond aux filtres.</p>';
   switch (etatPage.onglet) {
+    case 'pieces': return pieces(ps);
     case 'defauts': return defauts(ps);
     case 'types': return carte('Types de vêtements', tableCroisee(croiser(ps, (p) => p.type, u), u, { titre: 'Rayon › catégorie', limite: 25 }));
     case 'marques': return marques(ps, u);
@@ -85,6 +93,26 @@ function matieres(g, ps, u) {
     + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière' }),
       '(une pièce compte pour chacune de ses matières)')
     + carte('Ventilation de l’écrémé machine par débouché', ventil);
+}
+
+/** Les pièces filtrées, en liste ou en galerie (prévisualisation de l'export CSV), par paquets de 100. @param {Piece[]} ps */
+function pieces(ps) {
+  const tri = [...ps].sort((a, b) => (a.scanne < b.scanne ? -1 : a.scanne > b.scanne ? 1 : 0));
+  const vues = tri.slice(0, etatPage.affichees);
+  const reste = tri.length - vues.length;
+  return `
+    <section class="card">
+      <div class="cc-barre">
+        <h2>${fmtInt.format(ps.length)} pièces <span class="muted">(ordre de scan)</span></h2>
+        <div class="fb-units" role="radiogroup" aria-label="Affichage">
+          <button type="button" role="radio" data-vue="liste" aria-checked="${etatPage.vue === 'liste'}">Liste</button>
+          <button type="button" role="radio" data-vue="galerie" aria-checked="${etatPage.vue === 'galerie'}">Galerie</button>
+        </div>
+      </div>
+      ${etatPage.vue === 'galerie' ? galerie(vues) : liste(vues, { carton: true })}
+      ${reste > 0 ? `<p class="plus"><button type="button" class="bouton bouton-inline" id="an-plus">Afficher ${fmtInt.format(Math.min(PAR_PAGE, reste))} pièces de plus</button>
+        <span class="muted">${fmtInt.format(vues.length)} affichées sur ${fmtInt.format(tri.length)}</span></p>` : ''}
+    </section>`;
 }
 
 /** @param {Piece[]} ps */
