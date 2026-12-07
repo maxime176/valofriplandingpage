@@ -1,0 +1,177 @@
+// Page « Analyses » : onglets par thème, catégories côte à côte dans l'unité choisie.
+import {
+  analyseDefauts, analyseMarques, croiser, histogrammePrix, matierePrincipale, precisionMachine, ventilationEcreme,
+} from './analyses.js';
+import { esc, fmtInt, fmtKg, fmtPct, lienTrosort, telechargerCsv } from './format.js';
+import { carte, fmtDec, tableCroisee } from './ui.js';
+
+/** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
+/** @typedef {import('./filtres-ui.js').Etat} Etat */
+/** @typedef {import('./core.js').Piece} Piece */
+
+const ONGLETS = /** @type {const} */ ([
+  ['matieres', 'Matières'], ['defauts', 'Défauts'], ['types', 'Types'], ['marques', 'Marques'],
+  ['tailles', 'Tailles et genres'], ['prix', 'Prix'], ['machine', 'Précision de la machine'],
+]);
+/** Onglet ouvert et réglages, gardés le temps de la session. */
+const etatPage = { onglet: 'matieres', minMarques: 5, cumul: false };
+
+/** @param {Gisement} g @param {Etat} etat */
+export function pageAnalyses(g, etat) {
+  const ps = g.filtrer(etat.filtres);
+  return `
+    <h1>Analyses</h1>
+    <p class="lead">Le gisement thème par thème, les catégories côte à côte. Utilisez les filtres pour isoler une catégorie.</p>
+    <div class="onglets-barre">
+      <nav class="onglets" role="tablist">${ONGLETS.map(([id, libelle]) =>
+        `<button type="button" role="tab" data-onglet="${id}" aria-selected="${etatPage.onglet === id}">${esc(libelle)}</button>`).join('')}</nav>
+      <button type="button" class="bouton bouton-inline" id="an-export">Export CSV des ${fmtInt.format(ps.length)} pièces filtrées</button>
+    </div>
+    <div id="an-contenu">${contenu(g, etat, ps)}</div>`;
+}
+
+/** @param {HTMLElement} root @param {Gisement} g @param {AbortSignal} signal @param {Etat} etat */
+export function monterAnalyses(root, g, signal, etat) {
+  const afficher = () => {
+    for (const b of root.querySelectorAll('[data-onglet]')) b.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (b).dataset.onglet === etatPage.onglet));
+    /** @type {HTMLElement} */ (root.querySelector('#an-contenu')).innerHTML = contenu(g, etat, g.filtrer(etat.filtres));
+  };
+  root.addEventListener('click', (ev) => {
+    const cible = /** @type {HTMLElement} */ (ev.target);
+    const onglet = cible.closest('[data-onglet]');
+    if (onglet instanceof HTMLElement) { etatPage.onglet = /** @type {string} */ (onglet.dataset.onglet); afficher(); }
+    if (cible.closest('#an-export')) exporter(g.filtrer(etat.filtres));
+  }, { signal });
+  root.addEventListener('change', (ev) => {
+    const el = /** @type {HTMLInputElement} */ (ev.target);
+    if (el.id === 'an-min') { etatPage.minMarques = Math.max(1, Number(el.value) || 1); afficher(); }
+    if (el.id === 'an-cumul') { etatPage.cumul = el.checked; afficher(); }
+  }, { signal });
+}
+
+/** @param {Gisement} g @param {Etat} etat @param {Piece[]} ps */
+function contenu(g, etat, ps) {
+  const u = etat.unite;
+  if (!ps.length) return '<p class="info">Aucune pièce ne correspond aux filtres.</p>';
+  switch (etatPage.onglet) {
+    case 'defauts': return defauts(ps);
+    case 'types': return carte('Types de vêtements', tableCroisee(croiser(ps, (p) => p.type, u), u, { titre: 'Rayon › catégorie', limite: 25 }));
+    case 'marques': return marques(ps, u);
+    case 'tailles': return carte('Genres', tableCroisee(croiser(ps, (p) => p.genre, u), u, { titre: 'Genre' }))
+      + carte('Tailles', tableCroisee(croiser(ps, (p) => p.taille, u), u, { titre: 'Taille', limite: 25 }));
+    case 'prix': return prix(ps);
+    case 'machine': return machine(ps);
+    default: return matieres(g, ps, u);
+  }
+}
+
+/** @param {Gisement} g @param {Piece[]} ps @param {import('./core.js').Unite} u */
+function matieres(g, ps, u) {
+  const v = ventilationEcreme(g);
+  const ventil = `
+    <span class="tag">estimé à partir du scan</span>
+    <div class="defile"><table class="tableau">
+      <thead><tr><th>Débouché</th><th class="num">Pièces</th><th class="num">kg estimés</th><th class="num">Part estimée</th><th class="num">Hypothèse</th></tr></thead>
+      <tbody>${v.lignes.map((l) => `<tr><td>${esc(l.debouche)}</td><td class="num">${fmtInt.format(l.pieces)}</td>
+        <td class="num">${l.debouche.startsWith('Denim') ? '' : '≈ '}${fmtKg.format(l.kg)} kg</td><td class="num">${fmtPct.format(l.part)}</td>
+        <td class="num">${fmtPct.format(l.hypothese)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total écrémé machine</td><td></td><td class="num">${fmtKg.format(v.totalKg)} kg</td><td></td><td></td></tr></tfoot>
+    </table></div>
+    <p class="note">Denim : pesée réelle de ${fmtKg.format(v.denimPeseKg)} kg, alors que le scan ne détecte que ${fmtInt.format(v.denimDetectePieces)} pièces de denim
+      (≈ ${fmtKg.format(v.denimDetecteKg)} kg au poids moyen de l'écrémé) : écart de ${fmtKg.format(v.denimPeseKg - v.denimDetecteKg)} kg, du denim mal étiqueté par la machine.
+      Les autres débouchés se partagent les ${fmtKg.format(v.totalKg - v.denimPeseKg)} kg restants au prorata de leurs pièces. L'enfouissement n'est pas détectable au scan.
+      Toute la tonne (les filtres ne s'appliquent pas à la ventilation).</p>`;
+  return carte('Matière principale', tableCroisee(croiser(ps, matierePrincipale, u), u, { titre: 'Matière principale' }))
+    + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière' }),
+      '(une pièce compte pour chacune de ses matières)')
+    + carte('Ventilation de l’écrémé machine par débouché', ventil);
+}
+
+/** @param {Piece[]} ps */
+function defauts(ps) {
+  const d = analyseDefauts(ps);
+  const types = `
+    <div class="defile"><table class="tableau">
+      <thead><tr><th>Défaut</th><th class="num">Occurrences</th>${d.categories.map((c) => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${d.parType.map((t) => `<tr><td>${esc(t.libelle)}</td><td class="num">${fmtInt.format(t.occurrences)}</td>
+        ${d.categories.map((c) => {
+          const n = d.parCategorie.find((x) => x.categorie === c)?.pieces ?? 0;
+          return `<td class="num">${fmtInt.format(t.touchees[c])} <span class="muted">${fmtPct.format(n ? t.touchees[c] / n : 0)}</span></td>`;
+        }).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    <p class="note">Par catégorie : pièces touchées par ce défaut et part des pièces de la catégorie.</p>`;
+  const synthese = `
+    <div class="defile"><table class="tableau">
+      <thead><tr><th>Catégorie</th><th class="num">Pièces</th><th class="num">Pièces avec défaut</th><th class="num">Défauts par pièce</th></tr></thead>
+      <tbody>${d.parCategorie.map((c) => `<tr><td>${esc(c.categorie)}</td><td class="num">${fmtInt.format(c.pieces)}</td>
+        <td class="num">${fmtPct.format(c.partTouchee)}</td><td class="num">${fmtDec.format(c.defautsParPiece)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+  /** @param {typeof d.parPrix} rows @param {string} titre */
+  const selon = (rows, titre) => `
+    <div class="defile"><table class="tableau">
+      <thead><tr><th>${esc(titre)}</th><th class="num">Pièces</th><th class="num">Pièces avec défaut</th><th class="num">Défauts par pièce</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td>${esc(r.valeur)}</td><td class="num">${fmtInt.format(r.pieces)}</td>
+        <td class="num">${fmtPct.format(r.partTouchee)}</td><td class="num">${fmtDec.format(r.defautsParPiece)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+  return carte('Défauts par catégorie', synthese) + carte('Types de défauts', types)
+    + `<div class="ca-grille">${carte('Selon le prix v0', selon(d.parPrix, 'Tranche de prix'))}${carte('Selon l’état', selon(d.parEtat, 'État'))}</div>`;
+}
+
+/** @param {Piece[]} ps @param {import('./core.js').Unite} u */
+function marques(ps, u) {
+  const m = analyseMarques(ps, etatPage.minMarques);
+  const classement = `
+    <label class="reglage">Minimum de pièces par marque <input type="number" id="an-min" min="1" value="${etatPage.minMarques}"></label>
+    <div class="defile"><table class="tableau">
+      <thead><tr><th>Marque</th><th>Brand tier</th><th class="num">Pièces</th><th class="num">Prix v0 moyen</th></tr></thead>
+      <tbody>${m.classement.slice(0, 30).map((x) => `<tr><td>${esc(x.marque)}</td><td>${esc(x.brandTier)}</td><td class="num">${fmtInt.format(x.pieces)}</td>
+        <td class="num">${x.prixMoyen == null ? '–' : `${fmtDec.format(x.prixMoyen)} €`}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune marque avec autant de pièces.</td></tr>'}</tbody>
+    </table></div>`;
+  return carte('Marques les plus présentes', tableCroisee(croiser(ps.filter((p) => p.marque !== 'Inconnu'), (p) => p.marque, u), u, { titre: 'Marque', limite: 20 }),
+      `(${fmtInt.format(m.inconnues)} pièces sans marque reconnue exclues)`)
+    + carte('Marques les mieux valorisées', classement, '(prix v0 moyen)')
+    + carte('Brand tier', tableCroisee(croiser(ps, (p) => p.brandTier, u), u, { titre: 'Brand tier' }));
+}
+
+/** @param {Piece[]} ps */
+function prix(ps) {
+  const h = histogrammePrix(ps);
+  const max = Math.max(...h.barres.map((b) => (etatPage.cumul ? b.cumul : b.pieces)), 1);
+  const histo = `
+    <label class="reglage"><input type="checkbox" id="an-cumul" ${etatPage.cumul ? 'checked' : ''}> Cumulé</label>
+    <div class="histo" role="img" aria-label="Histogramme des prix v0">
+      ${h.barres.map((b) => {
+        const v = etatPage.cumul ? b.cumul : b.pieces;
+        return `<span class="histo-barre" style="height:${(v / max) * 100}%" title="${b.prixBas} – ${b.prixBas + 1} € : ${fmtInt.format(v)} pièces"></span>`;
+      }).join('')}
+    </div>
+    <div class="histo-axe"><span>0 €</span><span>${h.barres.length} €</span></div>
+    <p class="note">Prix v0 par pas de 1 € (survolez une barre pour le détail). ${h.sansPrix ? `${fmtInt.format(h.sansPrix)} pièces sans prix v0 non comptées.` : ''}</p>`;
+  return carte('Histogramme des prix', histo);
+}
+
+/** @param {Piece[]} ps */
+function machine(ps) {
+  const m = precisionMachine(ps);
+  const table = `
+    <div class="defile"><table class="tableau croise">
+      <thead><tr><th>Machine ↓ / corrigée →</th>${m.corrigees.map((c) => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${m.machines.map((l) => `<tr><td>${esc(l)}</td>${m.corrigees.map((c) => {
+        const n = m.cellules[l][c];
+        return `<td class="num${l === c ? ' diag' : ''}">${n ? fmtInt.format(n) : '<span class="muted">·</span>'}</td>`;
+      }).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    <p class="note">${fmtInt.format(m.reclassees)} pièces sur ${fmtInt.format(m.total)} (${fmtPct.format(m.total ? m.reclassees / m.total : 0)}) ont une catégorie corrigée
+      différente de la catégorie machine. En gras : pièces laissées dans leur catégorie machine.</p>`;
+  return carte('Précision de la machine', table, '(catégorie machine × catégorie corrigée, en pièces)');
+}
+
+/** Export CSV des pièces filtrées, avec le lien Trosort. @param {Piece[]} ps */
+function exporter(ps) {
+  telechargerCsv('pieces_filtrees.csv',
+    ['Référence', 'Lien Trosort', 'Catégorie', 'Sorting reason', 'Type', 'Marque', 'Brand tier', 'Taille', 'Genre', 'Matières', 'Couleurs', 'État',
+      'Prix v0', 'Prix v2', 'Confiance', 'Défauts', 'Carton', 'Scannée le'],
+    ps.map((p) => [p.ref, lienTrosort(p.ref), p.categorie, p.sortingReason, p.type, p.marque, p.brandTier, p.taille, p.genre, p.matieres.join(', '),
+      p.couleurs.join(', '), p.etat, p.prixV0, p.prixV2, p.confiance, p.nbDefauts, p.carton, p.scanne]));
+}
+

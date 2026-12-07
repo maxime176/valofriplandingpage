@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Valofrip – Espace d'équipe</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <img class="login-logo" src="assets/logo_texte.png" alt="Valofrip">
+    <h1>Espace d'équipe</h1>
+    <form id="login-form" class="login-card" method="post" action="#" autocomplete="on">
+      <label for="login-user">Identifiant</label>
+      <input id="login-user" name="username" type="email" autocomplete="username" placeholder="prenom@valofrip.fr">
+      <label for="login-password">Mot de passe</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="login-error" role="alert" hidden></p>
+      <button id="login-submit" type="submit">Se connecter</button>
+    </form>
+    <a class="login-back" href="https://www.valofrip.fr">← Retour à valofrip.fr</a>
+  </main>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <a class="brand" href="#"><img src="assets/logo_texte.png" alt="Valofrip"></a>
+      <nav id="nav" class="nav" aria-label="Pages"></nav>
+      <button id="logout" class="logout" type="button">Se déconnecter</button>
+    </header>
+    <section id="filterbar" class="filterbar" aria-label="Filtres"></section>
+    <main id="page" class="page"></main>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
