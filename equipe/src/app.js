@@ -10,6 +10,7 @@ import { pageAnalyses, monterAnalyses } from './page-analyses.js';
 import { pagePrix } from './page-prix.js';
 import { pageRecherche, monterRecherche } from './page-recherche.js';
 import { pageCarton, monterCarton } from './page-carton.js';
+import { signalerNonEnregistre, suiviModifie } from './fiche-suivi.js';
 
 /** @typedef {ReturnType<typeof createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
@@ -42,6 +43,10 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 let gisement = null;
 /** Retire les interactions de la page précédente. */
 let quitterPage = new AbortController();
+/** Page à l'écran ; `null` avant la connexion. @type {string | null} */
+let pageAffichee = null;
+/** Navigation confirmée malgré une saisie non enregistrée (« Abandonner »). */
+let forcerNavigation = false;
 
 /** État partagé par toutes les pages : filtres globaux et unité. Conservé le temps de la session. @type {Etat} */
 const etat = (() => {
@@ -97,12 +102,35 @@ function render() {
       a.removeAttribute('aria-current');
     }
   }
+  pageAffichee = page.id;
   document.title = `Valofrip – ${page.label}`;
   $('filterbar').hidden = !!page.sansFiltres;
   quitterPage.abort();
   quitterPage = new AbortController();
   $('page').innerHTML = page.render(gisement, etat);
   page.monter?.($('page'), gisement, quitterPage.signal, etat);
+}
+
+/** Une fiche a-t-elle une saisie non enregistrée ? */
+const saisieEnCours = () => !!gisement && suiviModifie($('page'), gisement);
+
+/** Changement de page : une saisie non enregistrée retient la page jusqu'à « Abandonner ». */
+function surNavigation() {
+  const cible = currentPage().id;
+  if (!forcerNavigation && pageAffichee && cible !== pageAffichee && saisieEnCours()) {
+    history.replaceState(null, '', `#/${pageAffichee}`); // sans déclencher de nouveau changement de page
+    signalerNonEnregistre($('page'), () => { forcerNavigation = true; location.hash = `#/${cible}`; });
+    return;
+  }
+  forcerNavigation = false;
+  render();
+}
+
+function seDeconnecterEtRecharger() {
+  seDeconnecter();
+  try { sessionStorage.removeItem(ETAT_KEY); } catch { /* rien à effacer */ }
+  location.hash = '';
+  location.reload();
 }
 
 /** @param {boolean} visible */
@@ -145,13 +173,11 @@ async function start() {
   });
 
   $('logout').addEventListener('click', () => {
-    seDeconnecter();
-    try { sessionStorage.removeItem(ETAT_KEY); } catch { /* rien à effacer */ }
-    location.hash = '';
-    location.reload();
+    if (saisieEnCours()) return signalerNonEnregistre($('page'), seDeconnecterEtRecharger);
+    seDeconnecterEtRecharger();
   });
 
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', surNavigation);
 
   try {
     if (!(await reprendreSession())) return showLogin();

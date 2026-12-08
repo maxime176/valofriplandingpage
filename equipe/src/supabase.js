@@ -137,3 +137,25 @@ export async function chargerDonnees() {
     referentiel: /** @type {any} */ (Object.fromEntries(referentiel.map((r) => [r.cle, r.valeur]))),
   };
 }
+
+/**
+ * Enregistre des champs de saisie d'une pièce. Renvoie la date de modification posée par la base.
+ * @param {string} ref @param {Partial<import('./saisie.js').Saisie>} changements
+ * @returns {Promise<string | null>}
+ */
+export async function enregistrerSaisie(ref, changements) {
+  const res = await appel(`/rest/v1/pieces?ref=eq.${encodeURIComponent(ref)}&select=modifie_le`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${await jeton()}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify(changements),
+  });
+  if (!res.ok) throw new Error(`Enregistrement impossible (${res.status}). Réessayez.`);
+  const [ligne] = await res.json();
+  if (!ligne) throw new Error('Enregistrement impossible : pièce introuvable ou droits insuffisants.');
+  return ligne.modifie_le ?? null;
+}
