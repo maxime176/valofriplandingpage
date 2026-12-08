@@ -5,6 +5,8 @@ import {
 import { esc, fmtInt, fmtKg, fmtPct, lienTrosort, telechargerCsv } from './format.js';
 import { carte, fmtDec, tableCroisee } from './ui.js';
 import { galerie, liste } from './page-carton.js';
+import { tableExport } from './export-pieces.js';
+import { textePlateformes } from './saisie.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
@@ -29,7 +31,10 @@ export function pageAnalyses(g, etat) {
     <div class="onglets-barre">
       <nav class="onglets" role="tablist">${ONGLETS.map(([id, libelle]) =>
         `<button type="button" role="tab" data-onglet="${id}" aria-selected="${etatPage.onglet === id}">${esc(libelle)}</button>`).join('')}</nav>
-      <button type="button" class="bouton bouton-inline" id="an-export">Export CSV des ${fmtInt.format(ps.length)} pièces filtrées</button>
+      <div class="an-exports">
+        <button type="button" class="bouton bouton-inline" id="an-export">Export CSV des ${fmtInt.format(ps.length)} pièces filtrées</button>
+        <button type="button" class="bouton bouton-inline" id="an-sauvegarde" title="Toutes les pièces, quels que soient les filtres, avec leur saisie : à garder en sauvegarde">Exporter toutes les pièces (CSV)</button>
+      </div>
     </div>
     <div id="an-contenu">${contenu(g, etat, ps)}</div>`;
 }
@@ -48,6 +53,7 @@ export function monterAnalyses(root, g, signal, etat) {
     if (vue instanceof HTMLElement) { etatPage.vue = /** @type {'liste' | 'galerie'} */ (vue.dataset.vue); afficher(); }
     if (cible.closest('#an-plus')) { etatPage.affichees += PAR_PAGE; afficher(); }
     if (cible.closest('#an-export')) exporter(g.filtrer(etat.filtres));
+    if (cible.closest('#an-sauvegarde')) sauvegarder(g);
   }, { signal });
   root.addEventListener('change', (ev) => {
     const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -109,7 +115,7 @@ function pieces(ps) {
           <button type="button" role="radio" data-vue="galerie" aria-checked="${etatPage.vue === 'galerie'}">Galerie</button>
         </div>
       </div>
-      ${etatPage.vue === 'galerie' ? galerie(vues) : liste(vues, { carton: true })}
+      ${etatPage.vue === 'galerie' ? galerie(vues) : liste(vues, { carton: true, suiviEnColonnes: true })}
       ${reste > 0 ? `<p class="plus"><button type="button" class="bouton bouton-inline" id="an-plus">Afficher ${fmtInt.format(Math.min(PAR_PAGE, reste))} pièces de plus</button>
         <span class="muted">${fmtInt.format(vues.length)} affichées sur ${fmtInt.format(tri.length)}</span></p>` : ''}
     </section>`;
@@ -198,8 +204,16 @@ function machine(ps) {
 function exporter(ps) {
   telechargerCsv('pieces_filtrees.csv',
     ['Référence', 'Lien Trosort', 'Catégorie', 'Sorting reason', 'Type', 'Marque', 'Brand tier', 'Taille', 'Genre', 'Matières', 'Couleurs', 'État',
-      'Prix v0', 'Prix v2', 'Confiance', 'Défauts', 'Carton', 'Scannée le'],
+      'Prix v0', 'Prix v2', 'Confiance', 'Défauts', 'Carton', 'Scannée le', 'Condition manuelle', 'Étape', 'Plateformes', 'Vendu sur',
+      'Prix publication'],
     ps.map((p) => [p.ref, lienTrosort(p.ref), p.categorie, p.sortingReason, p.type, p.marque, p.brandTier, p.taille, p.genre, p.matieres.join(', '),
-      p.couleurs.join(', '), p.etat, p.prixV0, p.prixV2, p.confiance, p.nbDefauts, p.carton, p.scanne]));
+      p.couleurs.join(', '), p.etat, p.prixV0, p.prixV2, p.confiance, p.nbDefauts, p.carton, p.scanne, p.saisie.condition_manuelle,
+      p.saisie.etape, textePlateformes(p.saisie.plateformes), p.saisie.vendu_sur, p.saisie.prix_publication]));
 }
 
+/** Export de sauvegarde : toutes les pièces avec leur saisie, noms de colonnes de la base, daté du jour. @param {Gisement} g */
+function sauvegarder(g) {
+  const { entetes, lignes } = tableExport(g);
+  const jour = new Date().toLocaleDateString('sv-SE'); // aaaa-mm-jj, heure locale
+  telechargerCsv(`pieces_sauvegarde_${jour}.csv`, entetes, lignes);
+}
