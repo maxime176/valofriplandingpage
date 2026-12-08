@@ -2,6 +2,7 @@
 // Reprend à l'identique la page de l'app Streamlit (en-tête, 5 indicateurs, liste ou galerie, pièces retirées, export).
 import { esc, fmtDateHeure, fmtEur, fmtInt, fmtPrix, lienFiche, lienTrosort, telechargerCsv, urlSure } from './format.js';
 import { etiquettesSuivi } from './fiche-suivi.js';
+import { textePlateformes } from './saisie.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./core.js').Piece} Piece */
@@ -101,16 +102,21 @@ function resultat(g) {
 }
 
 /**
- * Vue liste des pièces (aussi utilisée par Analyses › Pièces, avec la colonne Carton).
- * @param {Piece[]} pieces @param {{carton?: boolean}} [opts]
+ * Vue liste des pièces (aussi utilisée par Analyses › Pièces, avec la colonne Carton et le suivi en colonnes).
+ * @param {Piece[]} pieces @param {{carton?: boolean, suiviEnColonnes?: boolean}} [opts]
  */
-export function liste(pieces, { carton = false } = {}) {
+export function liste(pieces, { carton = false, suiviEnColonnes = false } = {}) {
+  const enteteSuivi = suiviEnColonnes ? '<th>Condition manuelle</th><th>Étape</th><th>Plateformes</th>' : '<th>Suivi</th>';
+  /** @param {Piece} p */
+  const celluleSuivi = (p) => (suiviEnColonnes
+    ? [p.saisie.condition_manuelle, p.saisie.etape, textePlateformes(p.saisie.plateformes)].map((v) => `<td>${v ? esc(v) : '<span class="muted">–</span>'}</td>`).join('')
+    : `<td>${etiquettesSuivi(p)}</td>`);
   return `
     <div class="table-defile">
       <table class="tableau cc-table">
         <thead><tr><th>Photo</th><th>Référence</th>${carton ? '<th>Carton</th>' : ''}<th>Scannée le</th><th>Catégorie</th><th>Marque</th><th>Taille</th><th>Genre</th>
           <th>Couleurs</th><th>État</th><th>Sorting reason</th><th class="num">Prix v0</th><th class="num">Prix v2</th><th class="num">Défauts</th>
-          <th>Suivi</th><th>Mouvement</th><th>Remarque</th></tr></thead>
+          ${enteteSuivi}<th>Mouvement</th><th>Remarque</th></tr></thead>
         <tbody>${pieces.map((p) => {
           const photo = urlSure(p.photo);
           const { mouvement, remarque } = etiquettes(p);
@@ -121,7 +127,7 @@ export function liste(pieces, { carton = false } = {}) {
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${esc(p.taille)}</td><td>${esc(p.genre)}</td>
           <td>${esc(p.couleursBrutes || '–')}</td><td>${esc(p.etat)}</td><td>${esc(p.sortingReason)}</td>
           <td class="num">${fmtPrix(p.prixV0)}</td><td class="num">${fmtPrix(p.prixV2)}</td><td class="num">${p.nbDefauts}</td>
-          <td>${etiquettesSuivi(p)}</td><td>${mouvement}</td><td>${remarque}</td></tr>`;
+          ${celluleSuivi(p)}<td>${mouvement}</td><td>${remarque}</td></tr>`;
         }).join('')}</tbody>
       </table>
     </div>`;

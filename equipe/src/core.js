@@ -5,7 +5,7 @@ import {
   CATEGORIES, CATEGORIE_PAR_SORTING_REASON, NON_CLASSE, SOUFFLERIE_PAR_SORTING_REASON, MARGE_A_VERIFIER_MIN,
   FIN_DE_MINUTE_SCELLAGE_MS, SOUFFLERIES,
 } from './referentiel.js';
-import { CHAMPS_SAISIE } from './saisie.js';
+import { CHAMPS_SAISIE, CONDITIONS, ETAPES, NON_RENSEIGNE, PLATEFORMES } from './saisie.js';
 
 /**
  * Données telles que produites par build.py : une table par fichier source.
@@ -41,7 +41,7 @@ import { CHAMPS_SAISIE } from './saisie.js';
  *   sortingLabel: string, sortingReason: string, sortingNbr: number | null,
  *   soufflerie: number, recategorise: boolean, bale: Bale | null, aVerifier: boolean,
  *   baleSuivante: number | null, baleOrigine: number | null, carton: string,
- *   saisie: import('./saisie.js').Saisie, modifieLe: string | null
+ *   saisie: import('./saisie.js').Saisie, modifieLe: string | null, scan: Record<string, string | number | null>
  * }} Piece
  */
 
@@ -57,7 +57,7 @@ import { CHAMPS_SAISIE } from './saisie.js';
  *   categorie?: string[], prix?: Plage, genre?: string[], type?: string[], taille?: string[],
  *   marque?: string[], brandTier?: string[], matiere?: string[], etat?: string[], defauts?: string[],
  *   nbDefauts?: Plage, couleur?: string[], carton?: string[], dateScan?: [string | null, string | null], validePar?: string[],
- *   confiance?: Plage
+ *   confiance?: Plage, etape?: string[], conditionManuelle?: string[], plateformes?: string[], venduSur?: string[]
  * }} Filtres
  * @typedef {[number | null, number | null]} Plage
  * @typedef {keyof Filtres} CleFiltre
@@ -206,8 +206,28 @@ const SORTES = {
 
 /**
  * @typedef {{cle: CleFiltre, libelle: string, sorte: keyof typeof SORTES, prioritaire: boolean,
- *   valeurs: (p: Piece) => any, unite?: string, pas?: number, libelleValeur?: (v: string) => string}} Dimension
+ *   valeurs: (p: Piece) => any, unite?: string, pas?: number, libelleValeur?: (v: string) => string,
+ *   liste?: string[]}} Dimension
+ * `liste` : valeurs toujours proposées, dans cet ordre, même sans pièce (champs saisis dans la fiche).
  */
+
+/**
+ * Filtre sur un champ saisi dans la fiche : un champ vide vaut « non renseigné », et toute la liste est proposée.
+ * Les plateformes (plusieurs par pièce) se filtrent « au moins une ».
+ * @param {CleFiltre} cle @param {string} libelle @param {keyof import('./saisie.js').Saisie} champ
+ * @param {string[]} valeurs @param {boolean} prioritaire @returns {Dimension}
+ */
+function filtreSuivi(cle, libelle, champ, valeurs, prioritaire) {
+  const plusieurs = champ === 'plateformes';
+  return {
+    cle, libelle, prioritaire, sorte: plusieurs ? 'auMoinsUne' : 'multi', liste: [NON_RENSEIGNE, ...valeurs],
+    valeurs: (p) => {
+      const v = p.saisie[champ];
+      if (plusieurs) return Array.isArray(v) && v.length ? v : [NON_RENSEIGNE];
+      return v ?? NON_RENSEIGNE;
+    },
+  };
+}
 
 /** @type {Dimension[]} */
 export const DIMENSIONS = [
@@ -216,6 +236,8 @@ export const DIMENSIONS = [
   { cle: 'genre', libelle: 'Genre', sorte: 'multi', prioritaire: true, valeurs: (p) => p.genre },
   { cle: 'type', libelle: 'Type', sorte: 'multi', prioritaire: true, valeurs: (p) => p.type },
   { cle: 'taille', libelle: 'Taille', sorte: 'multi', prioritaire: true, valeurs: (p) => p.taille },
+  filtreSuivi('etape', 'Étape', 'etape', ETAPES, true),
+  filtreSuivi('conditionManuelle', 'Condition manuelle', 'condition_manuelle', CONDITIONS, true),
   { cle: 'marque', libelle: 'Marque', sorte: 'multi', prioritaire: false, valeurs: (p) => p.marque },
   { cle: 'brandTier', libelle: 'Brand tier', sorte: 'multi', prioritaire: false, valeurs: (p) => p.brandTier },
   { cle: 'matiere', libelle: 'Matière', sorte: 'auMoinsUne', prioritaire: false, valeurs: (p) => p.matieres },
@@ -228,6 +250,8 @@ export const DIMENSIONS = [
   { cle: 'dateScan', libelle: 'Date de scan', sorte: 'dates', prioritaire: false, valeurs: (p) => p.dateScan },
   { cle: 'validePar', libelle: 'Validé par', sorte: 'multi', prioritaire: false, valeurs: (p) => p.validePar },
   { cle: 'confiance', libelle: 'Confiance prix', sorte: 'plage', prioritaire: false, valeurs: (p) => p.confiance, pas: 0.05 },
+  filtreSuivi('plateformes', 'Plateformes', 'plateformes', PLATEFORMES, false),
+  filtreSuivi('venduSur', 'Vendu sur', 'vendu_sur', PLATEFORMES, false),
 ];
 const DIMENSION = /** @type {Record<CleFiltre, Dimension>} */ (Object.fromEntries(DIMENSIONS.map((d) => [d.cle, d])));
 
@@ -309,6 +333,8 @@ function affecterBales(pieces, bales) {
 export function createGisement(data) {
   const { columns, rows } = data.pieces;
   const col = Object.fromEntries(columns.map((c, i) => [c, i]));
+  /** Colonnes du scan telles que la base les nomme (sans les colonnes de saisie). */
+  const colonnesScan = columns.filter((c) => !(/** @type {string[]} */ (CHAMPS_SAISIE)).includes(c) && c !== 'modifie_le');
 
   /** @type {Piece[]} */
   const pieces = rows.map((row) => {
@@ -352,6 +378,8 @@ export function createGisement(data) {
       // Suivi et publication, saisis dans la fiche (null = non renseigné).
       saisie: /** @type {import('./saisie.js').Saisie} */ (/** @type {unknown} */ (Object.fromEntries(CHAMPS_SAISIE.map((c) => [c, v(c) ?? null])))),
       modifieLe: v('modifie_le') == null ? null : String(v('modifie_le')),
+      // Valeurs brutes du scan, pour l'export de sauvegarde.
+      scan: Object.fromEntries(colonnesScan.map((c) => [c, /** @type {string | number | null} */ (v(c))])),
     };
   });
 
@@ -370,6 +398,8 @@ export function createGisement(data) {
   const bales = lireBales(data.bales);
   affecterBales(pieces, bales);
   const parRef = new Map(pieces.map((p) => [p.ref.toUpperCase(), p]));
+  /** Nombre de saisies reportées depuis le chargement : change quand les comptes par valeur changent. */
+  let saisies = 0;
   const balesRecentes = () => [...bales].sort((a, b) => b.serial - a.serial);
 
   /**
@@ -446,6 +476,9 @@ export function createGisement(data) {
     /** Pesées et hypothèses (données d'entrée). */
     referentiel: data.referentiel,
 
+    /** Noms des colonnes du scan, dans l'ordre de la base. */
+    colonnesScan: () => [...colonnesScan],
+
     /** La pièce de cette référence (exacte, casse ignorée). @param {string} ref */
     piece(ref) {
       return parRef.get(ref.trim().toUpperCase()) ?? null;
@@ -460,7 +493,11 @@ export function createGisement(data) {
       if (!p) return;
       Object.assign(p.saisie, changements);
       p.modifieLe = modifieLe;
+      saisies += 1;
     },
+
+    /** Nombre de saisies reportées depuis le chargement. */
+    nbSaisies: () => saisies,
 
     /**
      * Recherche d'un vêtement : la référence exacte (casse ignorée), sinon toutes celles qui contiennent la saisie.
@@ -604,6 +641,7 @@ export function createGisement(data) {
         const v = dim.valeurs(p);
         for (const x of Array.isArray(v) ? v : [v]) if (x != null) n.set(String(x), (n.get(String(x)) ?? 0) + 1);
       }
+      if (dim.liste) return dim.liste.map((valeur) => ({ valeur, pieces: n.get(valeur) ?? 0, libelle: valeur }));
       const opts = [...n].map(([valeur, nb]) => ({ valeur, pieces: nb, libelle: libelleValeur(dim, valeur) }));
       if (cle === 'categorie') return opts.sort((a, b) => CATEGORIES.indexOf(/** @type {Categorie} */ (a.valeur)) - CATEGORIES.indexOf(/** @type {Categorie} */ (b.valeur)));
       if (cle === 'type') return opts.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr')); // groupés par rayon

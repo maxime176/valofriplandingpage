@@ -47,6 +47,9 @@ let quitterPage = new AbortController();
 let pageAffichee = null;
 /** Navigation confirmée malgré une saisie non enregistrée (« Abandonner »). */
 let forcerNavigation = false;
+/** Barre de filtres montée, et nombre de saisies pris en compte dans ses comptes. */
+let barre = /** @type {ReturnType<typeof mountFilterBar> | null} */ (null);
+let saisiesComptees = 0;
 
 /** État partagé par toutes les pages : filtres globaux et unité. Conservé le temps de la session. @type {Etat} */
 const etat = (() => {
@@ -68,7 +71,8 @@ function enterApp(data) {
   $('app').hidden = false;
   /** @type {HTMLAnchorElement} */ (document.querySelector('.brand')).href = HOME;
   $('nav').innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${esc(p.label)}</a>`).join('');
-  mountFilterBar($('filterbar'), gisement, etat, () => { saveEtat(); render(); });
+  saisiesComptees = 0;
+  barre = mountFilterBar($('filterbar'), gisement, etat, () => { saveEtat(); render(); });
   if (!location.hash) location.hash = HOME;
   render();
 }
@@ -103,6 +107,10 @@ function render() {
     }
   }
   pageAffichee = page.id;
+  if (barre && saisiesComptees !== gisement.nbSaisies()) {
+    saisiesComptees = gisement.nbSaisies();
+    barre.rafraichirComptes();
+  }
   document.title = `Valofrip – ${page.label}`;
   $('filterbar').hidden = !!page.sansFiltres;
   quitterPage.abort();

@@ -14,6 +14,7 @@ import { esc, fmtInt } from './format.js';
  * @param {Gisement} g
  * @param {Etat} etat (modifié en place)
  * @param {() => void} onChange
+ * @returns {{rafraichirComptes: () => void}} remet à jour le nombre de pièces de chaque valeur (après une saisie)
  */
 export function mountFilterBar(root, g, etat, onChange) {
   const [categorie, ...prioritaires] = DIMENSIONS.filter((d) => d.prioritaire);
@@ -59,7 +60,7 @@ export function mountFilterBar(root, g, etat, onChange) {
       <div class="ms-panel">
         ${options.length > 8 ? `<input type="search" class="ms-search" placeholder="Rechercher…" aria-label="Rechercher dans ${esc(d.libelle)}">` : ''}
         <ul class="ms-list">
-          ${options.map((o) => `<li><label><input type="checkbox" value="${esc(o.valeur)}"><span class="ms-opt">${esc(o.libelle)}</span><span class="ms-n">${fmtInt.format(o.pieces)}</span></label></li>`).join('')}
+          ${options.map((o) => `<li><label><input type="checkbox" value="${esc(o.valeur)}"><span class="ms-opt">${esc(o.libelle)}</span><span class="ms-n" data-valeur="${esc(o.valeur)}">${fmtInt.format(o.pieces)}</span></label></li>`).join('')}
         </ul>
       </div>
     </details>`;
@@ -188,4 +189,16 @@ export function mountFilterBar(root, g, etat, onChange) {
   }
 
   synchroniser();
+
+  return {
+    rafraichirComptes() {
+      for (const ms of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.ms'))) {
+        const n = new Map(g.options(/** @type {CleFiltre} */ (ms.dataset.cle)).map((o) => [o.valeur, o.pieces]));
+        for (const span of /** @type {NodeListOf<HTMLElement>} */ (ms.querySelectorAll('.ms-n'))) {
+          span.textContent = fmtInt.format(n.get(/** @type {string} */ (span.dataset.valeur)) ?? 0);
+        }
+      }
+      synchroniser();
+    },
+  };
 }
