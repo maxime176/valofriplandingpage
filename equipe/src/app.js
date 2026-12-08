@@ -1,5 +1,5 @@
 // Interface : connexion, navigation et pages. Présente ce que renvoie le cœur de calcul.
-import { openEnvelope, openEnvelopeWithKey, WrongPasswordError } from './crypto.js';
+import { chargerDonnees, IDENTIFIANT_PAR_DEFAUT, reprendreSession, seConnecter, seDeconnecter } from './supabase.js';
 import { createGisement, UNITES } from './core.js';
 import { mountFilterBar } from './filtres-ui.js';
 import { esc } from './format.js';
@@ -20,7 +20,6 @@ import { pageCarton, monterCarton } from './page-carton.js';
  *   monter?: (root: HTMLElement, g: Gisement, signal: AbortSignal, etat: Etat) => void, sansFiltres?: boolean}} Page
  */
 
-const SESSION_KEY = 'valofrip-equipe-key';
 const ETAT_KEY = 'valofrip-equipe-etat';
 const LABEL_SUBMIT = 'Se connecter';
 
@@ -55,18 +54,6 @@ const etat = (() => {
 
 function saveEtat() {
   try { sessionStorage.setItem(ETAT_KEY, JSON.stringify(etat)); } catch { /* sans stockage, l'état vit le temps de la page */ }
-}
-
-function readSessionKey() {
-  try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; }
-}
-
-/** @param {string | null} key */
-function writeSessionKey(key) {
-  try {
-    if (key) sessionStorage.setItem(SESSION_KEY, key);
-    else sessionStorage.removeItem(SESSION_KEY);
-  } catch { /* stockage indisponible : il faudra se reconnecter au rechargement */ }
 }
 
 /** @param {import('./core.js').RawData} data */
@@ -118,26 +105,38 @@ function render() {
   page.monter?.($('page'), gisement, quitterPage.signal, etat);
 }
 
+/** @param {boolean} visible */
+function showChargement(visible) {
+  $('chargement').hidden = !visible;
+}
+
+/** Lit la base puis ouvre l'espace. */
+async function ouvrir() {
+  showChargement(true);
+  try {
+    enterApp(await chargerDonnees());
+  } finally {
+    showChargement(false);
+  }
+}
+
 async function start() {
   // Le formulaire est intercepté avant tout chargement : il ne doit jamais partir tel quel.
-  /** @type {Promise<import('./crypto.js').Envelope>} */
-  const envelope = fetch('data.enc.json', { cache: 'no-cache' }).then((res) => {
-    if (!res.ok) throw new Error(`Données introuvables (${res.status}).`);
-    return res.json();
-  });
-
+  /** @type {HTMLInputElement} */ ($('login-user')).value ||= IDENTIFIANT_PAR_DEFAUT;
   $('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const button = /** @type {HTMLButtonElement} */ ($('login-submit'));
+    const email = /** @type {HTMLInputElement} */ ($('login-user')).value.trim();
     const password = /** @type {HTMLInputElement} */ ($('login-password')).value;
     button.disabled = true;
-    button.textContent = 'Ouverture…';
+    button.textContent = 'Connexion…';
     showError(null);
     try {
-      const { data, sessionKey } = await openEnvelope(await envelope, password);
-      writeSessionKey(sessionKey);
-      enterApp(data);
+      await seConnecter(email, password);
+      $('login').hidden = true;
+      await ouvrir();
     } catch (e) {
+      showLogin();
       showError(e instanceof Error ? e.message : 'Impossible d’ouvrir les données.');
     } finally {
       button.disabled = false;
@@ -146,7 +145,7 @@ async function start() {
   });
 
   $('logout').addEventListener('click', () => {
-    writeSessionKey(null);
+    seDeconnecter();
     try { sessionStorage.removeItem(ETAT_KEY); } catch { /* rien à effacer */ }
     location.hash = '';
     location.reload();
@@ -154,14 +153,12 @@ async function start() {
 
   window.addEventListener('hashchange', render);
 
-  const saved = readSessionKey();
-  if (!saved) return showLogin();
   try {
-    enterApp(await openEnvelopeWithKey(await envelope, saved));
+    if (!(await reprendreSession())) return showLogin();
+    await ouvrir();
   } catch (e) {
-    if (e instanceof WrongPasswordError) writeSessionKey(null);
     showLogin();
-    if (!(e instanceof WrongPasswordError)) showError(e instanceof Error ? e.message : String(e));
+    showError(e instanceof Error ? e.message : String(e));
   }
 }
 

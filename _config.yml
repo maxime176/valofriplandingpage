@@ -9,3 +9,4 @@ exclude:
   - playwright.config.js
   - tailwind.config.js
   - README.md
+  - supabase
