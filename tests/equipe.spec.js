@@ -1,63 +1,25 @@
 // Espace d'équipe : parcours de saisie dans la fiche « Recherche vêtement ».
 // La base Supabase est simulée (aucun appel à la vraie base) avec deux pièces.
 const { test, expect } = require('@playwright/test');
+const { baseSimulee: base, seConnecter } = require('./aides-equipe');
 
-const SUPABASE = 'https://oxyinnnxapsvhavbuwef.supabase.co';
-const COLONNES = ['ref', 'scanned', 'catalog', 'brand', 'sorting_reason', 'price_v0', 'condition_manuelle', 'etape',
-  'plateformes', 'vendu_sur', 'chemin_photos', 'titre', 'description', 'categorie_vinted', 'prix_publication', 'modifie_le'];
 const vide = { condition_manuelle: null, etape: null, plateformes: null, vendu_sur: null, chemin_photos: null,
   titre: null, description: null, categorie_vinted: null, prix_publication: null, modifie_le: null };
 
-function donnees() {
-  return {
-    pieces: [
-      { ref: 'A20261126_100000', scanned: '2026-11-26 10:00:00', catalog: 'Women → Dresses', brand: 'Sézane', sorting_reason: 'x',
-        price_v0: 25, ...vide, condition_manuelle: 'ok', etape: 'publié', plateformes: ['Vinted'], titre: 'Robe Sézane',
-        prix_publication: 25, modifie_le: '2026-12-01T09:15:00+00:00' },
-      { ref: 'A20261126_090000', scanned: '2026-11-26 09:00:00', catalog: 'Men → Shirts', brand: 'Celio', sorting_reason: 'x',
-        price_v0: 6, ...vide },
-    ].map((p) => Object.fromEntries(COLONNES.map((c) => [c, p[c] ?? null]))),
-    bales: [],
-    referentiel: [{ cle: 'pesees', valeur: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: {} } },
-      { cle: 'hypotheses', valeur: {} }],
-  };
-}
+const PIECES = [
+  { ref: 'A20261126_100000', scanned: '2026-11-26 10:00:00', catalog: 'Women → Dresses', brand: 'Sézane', sorting_reason: 'x',
+    price_v0: 25, ...vide, condition_manuelle: 'ok', etape: 'publié', plateformes: ['Vinted'], titre: 'Robe Sézane',
+    prix_publication: 25, modifie_le: '2026-12-01T09:15:00+00:00' },
+  { ref: 'A20261126_090000', scanned: '2026-11-26 09:00:00', catalog: 'Men → Shirts', brand: 'Celio', sorting_reason: 'x',
+    price_v0: 6, ...vide },
+];
 
-/**
- * Connecte la page à une base simulée. `ecritures` reçoit chaque modification envoyée.
- * @param {import('@playwright/test').Page} page @param {{echec?: boolean}} [options]
- */
-async function baseSimulee(page, options = {}) {
-  const tables = donnees();
-  /** @type {{ref: string, corps: Record<string, unknown>}[]} */
-  const ecritures = [];
-  await page.route(`${SUPABASE}/**`, async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    if (url.pathname === '/auth/v1/token') {
-      return route.fulfill({ json: { access_token: 'at', refresh_token: 'rt', expires_at: Date.now() / 1000 + 3600 } });
-    }
-    const table = url.pathname.replace('/rest/v1/', '');
-    if (req.method() === 'PATCH') {
-      const ref = String(url.searchParams.get('ref')).replace(/^eq\./, '');
-      const corps = req.postDataJSON();
-      ecritures.push({ ref, corps });
-      if (options.echec) return route.fulfill({ status: 500, json: { message: 'panne' } });
-      const ligne = tables.pieces.find((p) => p.ref === ref);
-      Object.assign(ligne, corps, { modifie_le: '2026-12-08T22:30:00+00:00' });
-      return route.fulfill({ json: [ligne] });
-    }
-    const debut = Number(url.searchParams.get('offset'));
-    return route.fulfill({ json: tables[table].slice(debut, debut + Number(url.searchParams.get('limit'))) });
-  });
-  return ecritures;
-}
+/** @param {import('@playwright/test').Page} page @param {{echec?: boolean}} [options] */
+const baseSimulee = (page, options) => base(page, PIECES, options);
 
 /** Se connecte puis ouvre la fiche de la référence. @param {import('@playwright/test').Page} page @param {string} ref */
 async function ouvrirFiche(page, ref) {
-  await page.goto('/equipe/#/recherche');
-  await page.getByLabel('Mot de passe').fill('secret');
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await seConnecter(page, '#/recherche');
   await page.getByLabel('Référence').fill(ref);
   await page.getByLabel('Référence').press('Enter');
   return page.getByRole('region', { name: 'Suivi et publication' });
