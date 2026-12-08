@@ -125,7 +125,7 @@ test.describe('Toutes les pages', () => {
       await expect(footer).toContainText('SAS à mission');
       await expect(footer).toContainText('109 915 462');
       await expect(footer).toContainText('69440 Mornant');
-      await expect(footer.getByRole('link', { name: 'Espace équipe' })).toHaveAttribute('href', 'https://valofrip.streamlit.app');
+      await expect(footer.getByRole('link', { name: 'Espace équipe' })).toHaveAttribute('href', 'equipe/');
       await expect(footer.getByRole('link', { name: /Mentions légales/ })).toHaveAttribute('href', /mentions-legales\.html/);
       await expect(footer.getByRole('link', { name: 'contact@valofrip.fr' })).toHaveAttribute('href', 'mailto:contact@valofrip.fr');
     });
