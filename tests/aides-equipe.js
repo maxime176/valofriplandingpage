@@ -1,0 +1,53 @@
+// Aides aux tests de l'espace d'équipe : base Supabase simulée et connexion.
+// Les données de test sont passées par chaque fichier ; aucune requête ne part vers la vraie base.
+
+const SUPABASE = 'https://oxyinnnxapsvhavbuwef.supabase.co';
+const COLONNES = ['ref', 'scanned', 'catalog', 'brand', 'sorting_reason', 'price_v0', 'condition_manuelle', 'etape',
+  'plateformes', 'vendu_sur', 'chemin_photos', 'titre', 'description', 'categorie_vinted', 'prix_publication', 'modifie_le'];
+
+/** Une ligne de `pieces` complète (colonnes absentes = null). @param {Record<string, unknown>} p */
+const ligne = (p) => Object.fromEntries(COLONNES.map((c) => [c, p[c] ?? null]));
+
+/**
+ * Connecte la page à une base simulée contenant ces pièces. Renvoie la liste des modifications envoyées.
+ * @param {import('@playwright/test').Page} page @param {Record<string, unknown>[]} pieces @param {{echec?: boolean}} [options]
+ */
+async function baseSimulee(page, pieces, options = {}) {
+  const tables = {
+    pieces: pieces.map(ligne),
+    bales: [],
+    referentiel: [{ cle: 'pesees', valeur: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: {} } },
+      { cle: 'hypotheses', valeur: {} }],
+  };
+  /** @type {{ref: string, corps: Record<string, unknown>}[]} */
+  const ecritures = [];
+  await page.route(`${SUPABASE}/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.pathname === '/auth/v1/token') {
+      return route.fulfill({ json: { access_token: 'at', refresh_token: 'rt', expires_at: Date.now() / 1000 + 3600 } });
+    }
+    const table = url.pathname.replace('/rest/v1/', '');
+    if (req.method() === 'PATCH') {
+      const ref = String(url.searchParams.get('ref')).replace(/^eq\./, '');
+      const corps = req.postDataJSON();
+      ecritures.push({ ref, corps });
+      if (options.echec) return route.fulfill({ status: 500, json: { message: 'panne' } });
+      const l = tables.pieces.find((p) => p.ref === ref);
+      Object.assign(l, corps, { modifie_le: '2026-12-08T22:30:00+00:00' });
+      return route.fulfill({ json: [l] });
+    }
+    const debut = Number(url.searchParams.get('offset'));
+    return route.fulfill({ json: tables[table].slice(debut, debut + Number(url.searchParams.get('limit'))) });
+  });
+  return ecritures;
+}
+
+/** Ouvre l'espace sur cette page et se connecte. @param {import('@playwright/test').Page} page @param {string} chemin ex. « #/recherche » */
+async function seConnecter(page, chemin) {
+  await page.goto(`/equipe/${chemin}`);
+  await page.getByLabel('Mot de passe').fill('secret');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+}
+
+module.exports = { baseSimulee, seConnecter };

@@ -18,3 +18,4 @@
 #sv-statut { color: var(--muted); font-size: .9rem; }
 #sv-modifie { margin: 0; }
 @media (max-width: 720px) { .sv-form { grid-template-columns: 1fr; } }
+.an-exports { display: flex; flex-wrap: wrap; gap: 8px; }

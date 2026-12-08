@@ -11,6 +11,12 @@
  *   categorie_vinted: string | null, prix_publication: number | null}} Saisie
  */
 
+/** Valeur proposée par les filtres pour un champ vide. */
+export const NON_RENSEIGNE = 'non renseigné';
+
+/** Plateformes en texte, « Vinted, Beebs » ; null si aucune. @param {string[] | null} plateformes */
+export const textePlateformes = (plateformes) => (plateformes?.length ? plateformes.join(', ') : null);
+
 /** Valeurs permises, identiques aux contraintes de la base (supabase/migrations). */
 export const CONDITIONS = ['ok', 'trou', 'tache', 'bouilli', 'usé / bouloché', 'invendable'];
 export const ETAPES = ['non publié', 'packshot généré', 'brouillon', 'publié', 'vendu'];
