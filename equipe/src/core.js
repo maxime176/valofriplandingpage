@@ -5,6 +5,7 @@ import {
   CATEGORIES, CATEGORIE_PAR_SORTING_REASON, NON_CLASSE, SOUFFLERIE_PAR_SORTING_REASON, MARGE_A_VERIFIER_MIN,
   FIN_DE_MINUTE_SCELLAGE_MS, SOUFFLERIES,
 } from './referentiel.js';
+import { CHAMPS_SAISIE } from './saisie.js';
 
 /**
  * Données telles que produites par build.py : une table par fichier source.
@@ -39,7 +40,8 @@ import {
  *   catalogue: string[], article: string, matieresBrutes: string, couleursBrutes: string, brandTierBrut: number | null,
  *   sortingLabel: string, sortingReason: string, sortingNbr: number | null,
  *   soufflerie: number, recategorise: boolean, bale: Bale | null, aVerifier: boolean,
- *   baleSuivante: number | null, baleOrigine: number | null, carton: string
+ *   baleSuivante: number | null, baleOrigine: number | null, carton: string,
+ *   saisie: import('./saisie.js').Saisie, modifieLe: string | null
  * }} Piece
  */
 
@@ -347,6 +349,9 @@ export function createGisement(data) {
       sortingReason: String(v('sorting_reason') ?? ''),
       sortingNbr: nombre(v('sorting_nbr')),
       soufflerie: 0, recategorise: false, bale: null, aVerifier: false, baleSuivante: null, baleOrigine: null, carton: '',
+      // Suivi et publication, saisis dans la fiche (null = non renseigné).
+      saisie: /** @type {import('./saisie.js').Saisie} */ (/** @type {unknown} */ (Object.fromEntries(CHAMPS_SAISIE.map((c) => [c, v(c) ?? null])))),
+      modifieLe: v('modifie_le') == null ? null : String(v('modifie_le')),
     };
   });
 
@@ -383,7 +388,7 @@ export function createGisement(data) {
     ...SOUFFLERIES.map((s) => ({
       id: `en-cours-${s.num}`, valeurFiltre: libelleCarton(null, s.num), bale: null, soufflerie: s.num,
       libelleSelecteur: libelleCarton(null, s.num), titre: libelleCarton(null, s.num),
-      nomFichier: `carton_en_cours_${s.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}.csv`,
+      nomFichier: `carton_en_cours_${s.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}.csv`,
     })),
   ];
   /** @type {Map<string, ReturnType<typeof calculerContenu>>} */
@@ -444,6 +449,17 @@ export function createGisement(data) {
     /** La pièce de cette référence (exacte, casse ignorée). @param {string} ref */
     piece(ref) {
       return parRef.get(ref.trim().toUpperCase()) ?? null;
+    },
+
+    /**
+     * Reporte un enregistrement sur la pièce : filtres, analyses et recherche en tiennent compte aussitôt.
+     * @param {string} ref @param {Partial<import('./saisie.js').Saisie>} changements @param {string | null} modifieLe
+     */
+    appliquerSaisie(ref, changements, modifieLe) {
+      const p = parRef.get(ref.trim().toUpperCase());
+      if (!p) return;
+      Object.assign(p.saisie, changements);
+      p.modifieLe = modifieLe;
     },
 
     /**

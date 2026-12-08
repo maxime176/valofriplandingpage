@@ -3,6 +3,7 @@
 import { DEFAUTS } from './core.js';
 import { SOUFFLERIES } from './referentiel.js';
 import { esc, fmtDateHeure, fmtInt, lienFiche, lienTrosort, urlSure } from './format.js';
+import { etiquettesSuivi, monterSuivi, signalerNonEnregistre, suivi, suiviModifie } from './fiche-suivi.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./core.js').Piece} Piece */
@@ -64,9 +65,12 @@ export function monterRecherche(root, g, signal) {
   const rafraichir = () => {
     /** @type {HTMLElement} */ (root.querySelector('#rv-resultat')).innerHTML = resultat(g);
     /** @type {HTMLElement} */ (root.querySelector('#rv-historique')).innerHTML = historique(g);
+    monterSuivi(root, g, signal);
   };
-  /** @param {string} saisie */
-  const chercher = (saisie) => {
+  monterSuivi(root, g, signal);
+  /** @param {string} saisie @param {boolean} [forcer] passer outre une saisie non enregistrée */
+  const chercher = (saisie, forcer = false) => {
+    if (!forcer && suiviModifie(root, g)) return signalerNonEnregistre(root, () => chercher(saisie, true));
     etat.saisie = saisie;
     const trouves = g.rechercher(saisie);
     afficherPiece(trouves.length === 1 ? trouves[0].ref : null);
@@ -172,7 +176,8 @@ function fiche(p) {
           ? `<p><b>Défauts détectés</b> : ${esc(defauts.join(', '))}</p><p class="note">À vérifier visuellement avant mise sous colis.</p>`
           : '<p class="succes">Aucun défaut détecté.</p>'}
       </div>
-    </section>`;
+    </section>
+    ${suivi(p)}`;
 }
 
 /** @param {Gisement} g */
@@ -183,11 +188,11 @@ function historique(g) {
     <section class="card">
       <h2>Dernières références consultées</h2>
       <table class="tableau">
-        <thead><tr><th>Référence</th><th>Bale</th><th>Sorting reason</th><th>Type</th><th>Marque</th><th></th></tr></thead>
+        <thead><tr><th>Référence</th><th>Bale</th><th>Sorting reason</th><th>Type</th><th>Marque</th><th>Suivi</th><th></th></tr></thead>
         <tbody>${anciennes.map((p) => `<tr>
           <td><button type="button" class="lien" data-ref="${esc(p.ref)}">${esc(p.ref)}</button></td>
           <td>${esc(p.carton)}</td><td>${esc(p.sortingReason)}</td>
-          <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${lienFiche(p.ref, 'fiche Trosort')}</td></tr>`).join('')}</tbody>
+          <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${etiquettesSuivi(p)}</td><td>${lienFiche(p.ref, 'fiche Trosort')}</td></tr>`).join('')}</tbody>
       </table>
     </section>`;
 }
