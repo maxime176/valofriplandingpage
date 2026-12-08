@@ -15,7 +15,7 @@
     <h1>Espace d'équipe</h1>
     <form id="login-form" class="login-card" method="post" action="#" autocomplete="on">
       <label for="login-user">Identifiant</label>
-      <input id="login-user" name="username" type="email" autocomplete="username" placeholder="prenom@valofrip.fr">
+      <input id="login-user" name="username" type="email" autocomplete="username" value="contact@valofrip.fr" required>
       <label for="login-password">Mot de passe</label>
       <input id="login-password" name="password" type="password" autocomplete="current-password" required>
       <p id="login-error" class="login-error" role="alert" hidden></p>
@@ -23,6 +23,8 @@
     </form>
     <a class="login-back" href="https://www.valofrip.fr">← Retour à valofrip.fr</a>
   </main>
+
+  <p id="chargement" role="status" style="max-width:360px;margin:24vh auto 0;padding:0 20px;text-align:center;color:var(--muted)" hidden>Chargement des données…</p>
 
   <div id="app" hidden>
     <header class="topbar">
