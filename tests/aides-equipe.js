@@ -10,15 +10,17 @@ const ligne = (p) => Object.fromEntries(COLONNES.map((c) => [c, p[c] ?? null]));
 
 /**
  * Connecte la page à une base simulée contenant ces pièces. Renvoie la liste des modifications envoyées.
- * @param {import('@playwright/test').Page} page @param {Record<string, unknown>[]} pieces @param {{echec?: boolean}} [options]
+ * @param {import('@playwright/test').Page} page @param {Record<string, unknown>[]} pieces @param {{echec?: boolean, referentiel?: {pesees?: object, hypotheses?: object}}} [options]
+ * `referentiel` remplace les pesées ou les hypothèses fictives.
  */
 async function baseSimulee(page, pieces, options = {}) {
   const tables = {
     pieces: pieces.map(ligne),
     bales: [],
     // Référentiel minimal : de quoi afficher toutes les pages (pesées et hypothèses fictives).
-    referentiel: [{ cle: 'pesees', valeur: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: { Denim: 10 } } },
-      { cle: 'hypotheses', valeur: { ventilationEcreme: {}, poidsMoyenKg: 0.3 } }],
+    referentiel: [
+      { cle: 'pesees', valeur: options.referentiel?.pesees ?? { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: { Denim: 10 } } },
+      { cle: 'hypotheses', valeur: options.referentiel?.hypotheses ?? { ventilationEcreme: {}, poidsMoyenKg: 0.3 } }],
   };
   /** @type {{ref: string, corps: Record<string, unknown>}[]} */
   const ecritures = [];
