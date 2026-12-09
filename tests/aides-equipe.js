@@ -16,8 +16,9 @@ async function baseSimulee(page, pieces, options = {}) {
   const tables = {
     pieces: pieces.map(ligne),
     bales: [],
-    referentiel: [{ cle: 'pesees', valeur: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: {} } },
-      { cle: 'hypotheses', valeur: {} }],
+    // Référentiel minimal : de quoi afficher toutes les pages (pesées et hypothèses fictives).
+    referentiel: [{ cle: 'pesees', valeur: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: { Denim: 10 } } },
+      { cle: 'hypotheses', valeur: { ventilationEcreme: {}, poidsMoyenKg: 0.3 } }],
   };
   /** @type {{ref: string, corps: Record<string, unknown>}[]} */
   const ecritures = [];
