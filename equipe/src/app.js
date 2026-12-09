@@ -4,7 +4,8 @@ import { createGisement, UNITES } from './core.js';
 import { mountFilterBar } from './filtres-ui.js';
 import { esc } from './format.js';
 import { pageTonne } from './page-tonne.js';
-import { pageHypotheses } from './page-hypotheses.js';
+import { pageHypotheses, monterHypotheses } from './page-hypotheses.js';
+import { brancherCamemberts } from './camembert-ui.js';
 import { pageValeur, monterValeur } from './page-valeur.js';
 import { pageAnalyses, monterAnalyses } from './page-analyses.js';
 import { pagePrix } from './page-prix.js';
@@ -27,7 +28,7 @@ const LABEL_SUBMIT = 'Se connecter';
 /** Les 7 pages, dans l'ordre de la navigation ; la première est la page d'accueil. @type {Page[]} */
 const PAGES = [
   { id: 'tonne', label: 'La tonne', render: pageTonne },
-  { id: 'hypotheses', label: 'Hypothèses vs réel', render: pageHypotheses, sansFiltres: true },
+  { id: 'hypotheses', label: 'Hypothèses vs réel', render: pageHypotheses, monter: monterHypotheses, sansFiltres: true },
   { id: 'valeur', label: 'Valeur de la tonne', render: pageValeur, monter: monterValeur },
   { id: 'analyses', label: 'Analyses', render: pageAnalyses, monter: monterAnalyses },
   { id: 'prix', label: 'Fiabilité des prix', render: pagePrix },
@@ -50,6 +51,8 @@ let forcerNavigation = false;
 /** Barre de filtres montée, et nombre de saisies pris en compte dans ses comptes. */
 let barre = /** @type {ReturnType<typeof mountFilterBar> | null} */ (null);
 let saisiesComptees = 0;
+/** Sélecteurs Pièces / kg des camemberts : branchés une seule fois sur la zone des pages. */
+let camembertsBranches = false;
 
 /** État partagé par toutes les pages : filtres globaux et unité. Conservé le temps de la session. @type {Etat} */
 const etat = (() => {
@@ -72,6 +75,7 @@ function enterApp(data) {
   /** @type {HTMLAnchorElement} */ (document.querySelector('.brand')).href = HOME;
   $('nav').innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${esc(p.label)}</a>`).join('');
   saisiesComptees = 0;
+  if (!camembertsBranches) { brancherCamemberts($('page')); camembertsBranches = true; }
   barre = mountFilterBar($('filterbar'), gisement, etat, () => { saveEtat(); render(); });
   if (!location.hash) location.hash = HOME;
   render();

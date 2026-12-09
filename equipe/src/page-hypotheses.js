@@ -1,10 +1,18 @@
 // Page « Hypothèses vs réel » : chaque hypothèse de l'Excel face au réel de toute la tonne.
 import { hypothesesVsReel } from './analyses.js';
+import { repartitionSources } from './repartition-sources.js';
 import { esc, fmtEur, fmtInt, fmtKg, fmtPct } from './format.js';
-import { carte } from './ui.js';
+import { camembertUnites, carte } from './ui.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./analyses.js').LigneHypothese} LigneHypothese */
+/** @typedef {import('./repartition-sources.js').PartSource} PartSource */
+/** @typedef {import('./repartition-sources.js').SourceRepartition} SourceRepartition */
+/** @typedef {import('./core.js').Unite} Unite */
+
+const SOURCES = /** @type {const} */ ([['hypothese', 'Hypothèse'], ['scan', 'Scan'], ['vente', 'Vente']]);
+/** Source des camemberts, gardée le temps de la session. */
+const etatPage = { source: /** @type {SourceRepartition} */ ('hypothese') };
 
 const fmtPts = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 const fmtRel = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
@@ -26,8 +34,45 @@ function ecart(l) {
   return `${fmtPts.format(l.ecart)} ${l.unite}`;
 }
 
-/** @param {Gisement} g */
-export function pageHypotheses(g) {
+/**
+ * Camembert d'une répartition, en pièces et en kg. `ordre` fixe la place et la couleur de chaque part,
+ * le même pour les deux camemberts : Premium a la même couleur partout. Vue Vente sans aucune vente : un message.
+ * @param {string} titre @param {PartSource[]} parts @param {Unite} unite @param {string[]} ordre
+ */
+function camembertSource(titre, parts, unite, ordre) {
+  if (etatPage.source === 'vente' && parts.every((p) => p.pieces === 0)) return `<div class="cam-source"><h3>${esc(titre)}</h3><p class="info">Aucune pièce vendue pour l’instant.</p></div>`;
+  const enUnite = { pieces: parts.map((p) => ({ libelle: p.libelle, valeur: p.pieces, estime: p.estimePieces })),
+    kg: parts.map((p) => ({ libelle: p.libelle, valeur: p.kg, estime: p.estimeKg })) };
+  return `<div class="cam-source"><h3>${esc(titre)}</h3>${camembertUnites(enUnite, unite, titre, { ordre })}</div>`;
+}
+
+/** La tonne et la crème selon la source choisie. @param {Gisement} g @param {Unite} unite */
+function repartitionParSource(g, unite) {
+  const r = repartitionSources(g);
+  const s = etatPage.source;
+  const ordre = r.tonne[s].map((p) => p.libelle);
+  return `
+    <div class="fb-units" role="radiogroup" aria-label="Source">${SOURCES.map(([id, libelle]) =>
+      `<button type="button" role="radio" data-source="${id}" aria-checked="${id === s}">${esc(libelle)}</button>`).join('')}</div>
+    <div class="cam-paire">${camembertSource('Toute la tonne', r.tonne[s], unite, ordre)}${camembertSource('La crème', r.creme[s], unite, ordre)}</div>
+    <p class="note">Hypothèse : Excel « Objectif test », premium corrigé, pièces au poids moyen de l'hypothèse.
+      Scan : pesées et pièces scannées (≈ : écrémé avant machine estimé au poids moyen du scanné, chaussures et sacs mis de côté exclus).
+      Vente : pièces à l'étape « vendu », kg estimés au poids moyen de leur catégorie.</p>`;
+}
+
+/** @param {HTMLElement} root @param {Gisement} g @param {AbortSignal} signal @param {import('./filtres-ui.js').Etat} etat */
+export function monterHypotheses(root, g, signal, etat) {
+  root.addEventListener('click', (ev) => {
+    const b = /** @type {HTMLElement} */ (ev.target).closest('[data-source]');
+    if (!(b instanceof HTMLElement)) return;
+    etatPage.source = /** @type {SourceRepartition} */ (b.dataset.source);
+    /** @type {HTMLElement} */ (root.querySelector('#hyp-repartition')).innerHTML = repartitionParSource(g, etat.unite);
+    /** @type {HTMLElement | null} */ (root.querySelector(`[data-source="${etatPage.source}"]`))?.focus(); // le clavier garde sa place
+  }, { signal });
+}
+
+/** @param {Gisement} g @param {import('./filtres-ui.js').Etat} etat */
+export function pageHypotheses(g, etat) {
   const { lignes, seuils, seuilPremium, seuilMilieu } = hypothesesVsReel(g);
   const groupes = [...new Set(lignes.map((l) => l.groupe))];
   const table = `
@@ -56,6 +101,8 @@ export function pageHypotheses(g) {
   return `
     <h1>Hypothèses vs réel</h1>
     <p class="lead">Les hypothèses du business plan (Excel « Objectif test », premium corrigé) face à ce que la tonne a réellement donné.</p>
+    <section class="card"><h2>Répartition : hypothèse, scan, vente <span class="muted">(toute la tonne)</span></h2>
+      <div id="hyp-repartition">${repartitionParSource(g, etat.unite)}</div></section>
     ${carte('Hypothèses face au réel', table)}
     ${carte('Seuils de prix par catégorie', tableSeuils)}`;
 }
