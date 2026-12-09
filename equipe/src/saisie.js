@@ -18,7 +18,7 @@ export const NON_RENSEIGNE = 'non renseigné';
 export const textePlateformes = (plateformes) => (plateformes?.length ? plateformes.join(', ') : null);
 
 /** Valeurs permises, identiques aux contraintes de la base (supabase/migrations). */
-export const CONDITIONS = ['ok', 'trou', 'tache', 'bouilli', 'usé / bouloché', 'invendable'];
+export const CONDITIONS = ['ok', 'à laver', 'à réparer', 'trou', 'tache', 'bouilli', 'usé / bouloché', 'invendable'];
 export const ETAPES = ['non publié', 'packshot généré', 'brouillon', 'publié', 'vendu'];
 export const PLATEFORMES = ['Vinted', 'Vestiaire Collectif', 'Beebs', 'Le Bon Coin'];
 

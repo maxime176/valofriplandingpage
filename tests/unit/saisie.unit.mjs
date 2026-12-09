@@ -1,7 +1,7 @@
 // Règles de saisie de la fiche (equipe/src/saisie.js). Lancer : npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changements, lireSaisie } from '../../equipe/src/saisie.js';
+import { changements, CONDITIONS, lireSaisie } from '../../equipe/src/saisie.js';
 
 /** Formulaire vide, tel que le navigateur le renvoie pour une fiche jamais remplie. */
 const VIDE = {
@@ -46,4 +46,16 @@ test('seuls les champs modifiés sont à envoyer ; l’ordre des plateformes ne 
 test('le prix est arrondi au centime, comme la base le stocke', () => {
   assert.equal(lireSaisie({ ...VIDE, prix_publication: '12,555' }).saisie.prix_publication, 12.56);
   assert.equal(lireSaisie({ ...VIDE, prix_publication: '9,999' }).saisie.prix_publication, 10);
+});
+
+test('les conditions proposées sont celles que la base accepte (dernière migration qui les fixe)', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const dossier = new URL('../../supabase/migrations/', import.meta.url);
+  const fichiers = (await readdir(dossier)).filter((f) => f.endsWith('.sql')).sort();
+  let derniere = null;
+  for (const f of fichiers) {
+    const sql = await readFile(new URL(f, dossier), 'utf8');
+    for (const m of sql.matchAll(/condition_manuelle\s+in\s*\(([^)]*)\)/g)) derniere = m[1];
+  }
+  assert.deepEqual([...(derniere ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]), CONDITIONS);
 });
