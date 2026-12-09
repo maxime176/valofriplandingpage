@@ -9,4 +9,8 @@
 .cam-puce { width: 12px; height: 12px; border-radius: 3px; }
 .cam-libelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cam-valeur { font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .ca-duo { grid-template-columns: 1fr; } }
+.cam-bascule { display: grid; gap: 10px; justify-items: center; }
+.cam-unites button { font-size: .8rem; padding: 2px 10px; }
+.cam-paire { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 32px; margin: 16px 0 8px; }
+.cam-source h3 { margin: 0 0 8px; font-size: .95rem; text-align: center; }
+@media (max-width: 900px) { .ca-duo, .cam-paire { grid-template-columns: 1fr; } }
