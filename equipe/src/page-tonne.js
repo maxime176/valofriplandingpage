@@ -90,7 +90,10 @@ function repartition(g, etat) {
         <thead><tr><th></th><th></th><th${sel('kg')}>kg</th><th${sel('pieces')}>Pièces</th><th${sel('eur')}>Valeur v0</th><th class="num">Part</th></tr></thead>
         <tbody>${cats.filter((c) => c.categorie !== NON_CLASSE).map(ligne).join('')}</tbody>
         ${nc ? `<tbody class="a-part">${ligne(nc)}</tbody>` : ''}
-      </table></div>`, cats.map((c) => ({ libelle: c.categorie, valeur: enUnite(c, etat.unite) })), etat.unite, 'Répartition par catégorie')}
+      </table></div>`, {
+        pieces: cats.map((c) => ({ libelle: c.categorie, valeur: c.pieces })),
+        kg: cats.map((c) => ({ libelle: c.categorie, valeur: c.kg, estime: !c.kgPese })),
+      }, etat.unite, 'Répartition par catégorie')}
       <p class="note">Non classé : pièces dont la catégorie corrigée ne correspond à aucune catégorie Valofrip.
         ≈ : poids estimé au poids moyen de la catégorie (non classé : poids moyen de tout le scanné).</p>
     </section>`;

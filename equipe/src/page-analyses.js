@@ -62,6 +62,17 @@ export function monterAnalyses(root, g, signal, etat) {
   }, { signal });
 }
 
+/**
+ * Tableau croisé avec son camembert (colonne Total en pièces et en kg, poids estimés).
+ * @param {Piece[]} ps @param {Parameters<typeof croiser>[1]} cle @param {import('./core.js').Unite} u
+ * @param {{titre: string, limite?: number}} opts
+ */
+function tableAvecCamembert(ps, cle, u, opts) {
+  /** @param {'pieces' | 'kg'} unite */
+  const total = (unite) => croiser(ps, cle, unite).lignes.map((l) => ({ libelle: l.valeur, valeur: l.total, estime: unite === 'kg' }));
+  return tableCroisee(croiser(ps, cle, u), u, { ...opts, camembert: { pieces: total('pieces'), kg: total('kg') } });
+}
+
 /** @param {Gisement} g @param {Etat} etat @param {Piece[]} ps */
 function contenu(g, etat, ps) {
   const u = etat.unite;
@@ -69,10 +80,10 @@ function contenu(g, etat, ps) {
   switch (etatPage.onglet) {
     case 'pieces': return pieces(ps);
     case 'defauts': return defauts(ps);
-    case 'types': return carte('Types de vêtements', tableCroisee(croiser(ps, (p) => p.type, u), u, { titre: 'Rayon › catégorie', limite: 25 }));
+    case 'types': return carte('Types de vêtements', tableAvecCamembert(ps, (p) => p.type, u, { titre: 'Rayon › catégorie', limite: 25 }));
     case 'marques': return marques(ps, u);
-    case 'tailles': return carte('Genres', tableCroisee(croiser(ps, (p) => p.genre, u), u, { titre: 'Genre' }))
-      + carte('Tailles', tableCroisee(croiser(ps, (p) => p.taille, u), u, { titre: 'Taille', limite: 25 }));
+    case 'tailles': return carte('Genres', tableAvecCamembert(ps, (p) => p.genre, u, { titre: 'Genre' }))
+      + carte('Tailles', tableAvecCamembert(ps, (p) => p.taille, u, { titre: 'Taille', limite: 25 }));
     case 'prix': return prix(ps);
     case 'machine': return machine(ps);
     default: return matieres(g, ps, u);
@@ -95,8 +106,8 @@ function matieres(g, ps, u) {
       (≈ ${fmtKg.format(v.denimDetecteKg)} kg au poids moyen de l'écrémé) : écart de ${fmtKg.format(v.denimPeseKg - v.denimDetecteKg)} kg, du denim mal étiqueté par la machine.
       Les autres débouchés se partagent les ${fmtKg.format(v.totalKg - v.denimPeseKg)} kg restants au prorata de leurs pièces. L'enfouissement n'est pas détectable au scan.
       Toute la tonne (les filtres ne s'appliquent pas à la ventilation).</p>`;
-  return carte('Matière principale', tableCroisee(croiser(ps, matierePrincipale, u), u, { titre: 'Matière principale' }))
-    + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière', sansCamembert: true }),
+  return carte('Matière principale', tableAvecCamembert(ps, matierePrincipale, u, { titre: 'Matière principale' }))
+    + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière' }),
       '(une pièce compte pour chacune de ses matières)')
     + carte('Ventilation de l’écrémé machine par débouché', ventil);
 }
@@ -161,10 +172,10 @@ function marques(ps, u) {
       <tbody>${m.classement.slice(0, 30).map((x) => `<tr><td>${esc(x.marque)}</td><td>${esc(x.brandTier)}</td><td class="num">${fmtInt.format(x.pieces)}</td>
         <td class="num">${x.prixMoyen == null ? '–' : `${fmtDec.format(x.prixMoyen)} €`}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune marque avec autant de pièces.</td></tr>'}</tbody>
     </table></div>`;
-  return carte('Marques les plus présentes', tableCroisee(croiser(ps.filter((p) => p.marque !== 'Inconnu'), (p) => p.marque, u), u, { titre: 'Marque', limite: 20 }),
+  return carte('Marques les plus présentes', tableAvecCamembert(ps.filter((p) => p.marque !== 'Inconnu'), (p) => p.marque, u, { titre: 'Marque', limite: 20 }),
       `(${fmtInt.format(m.inconnues)} pièces sans marque reconnue exclues)`)
     + carte('Marques les mieux valorisées', classement, '(prix v0 moyen)')
-    + carte('Brand tier', tableCroisee(croiser(ps, (p) => p.brandTier, u), u, { titre: 'Brand tier' }));
+    + carte('Brand tier', tableAvecCamembert(ps, (p) => p.brandTier, u, { titre: 'Brand tier' }));
 }
 
 /** @param {Piece[]} ps */
