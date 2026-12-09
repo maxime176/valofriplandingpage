@@ -96,7 +96,7 @@ function matieres(g, ps, u) {
       Les autres débouchés se partagent les ${fmtKg.format(v.totalKg - v.denimPeseKg)} kg restants au prorata de leurs pièces. L'enfouissement n'est pas détectable au scan.
       Toute la tonne (les filtres ne s'appliquent pas à la ventilation).</p>`;
   return carte('Matière principale', tableCroisee(croiser(ps, matierePrincipale, u), u, { titre: 'Matière principale' }))
-    + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière' }),
+    + carte('Chaque matière citée', tableCroisee(croiser(ps, (p) => p.matieres.length ? p.matieres : ['Inconnue'], u), u, { titre: 'Matière', sansCamembert: true }),
       '(une pièce compte pour chacune de ses matières)')
     + carte('Ventilation de l’écrémé machine par débouché', ventil);
 }
