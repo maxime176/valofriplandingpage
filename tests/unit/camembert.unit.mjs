@@ -44,3 +44,36 @@ test('une vraie valeur « Autres » garde sa couleur ; seul le regroupement est 
   const html = camembert([{ libelle: 'Autres', valeur: 5 }, { libelle: 'Coton', valeur: 3 }], String, 'Matière');
   assert.doesNotMatch(html, /#B8C2CC/);
 });
+
+test('avec un ordre fixe, chaque catégorie garde sa couleur et sa place, même absente ou plus petite', () => {
+  const ordre = ['Premium', 'Milieu de gamme', 'Bas de gamme'];
+  /** @param {string} html @param {string} libelle */
+  const couleurDe = (html, libelle) => html.match(new RegExp(`<path [^>]*fill="(#[0-9A-F]+)"><title>${libelle} :`))?.[1];
+  const a = camembert([{ libelle: 'Premium', valeur: 1 }, { libelle: 'Milieu de gamme', valeur: 5 }, { libelle: 'Bas de gamme', valeur: 9 }],
+    String, 'Scan', { ordre });
+  const b = camembert([{ libelle: 'Premium', valeur: 0 }, { libelle: 'Milieu de gamme', valeur: 1 }, { libelle: 'Bas de gamme', valeur: 3 }],
+    String, 'Vente', { ordre });
+  assert.equal(couleurDe(a, 'Milieu de gamme'), couleurDe(b, 'Milieu de gamme'));
+  assert.equal(couleurDe(a, 'Bas de gamme'), couleurDe(b, 'Bas de gamme'));
+  assert.match(a, /aria-label="Scan : Premium 6,7 %, Milieu de gamme 33,3 %, Bas de gamme 60 %"/);
+});
+
+test('la valeur affichée peut dépendre de la part (≈ pour une valeur estimée)', () => {
+  const html = camembert([{ libelle: 'Premium', valeur: 2, estime: true }, { libelle: 'Bas', valeur: 1 }],
+    (v, item) => `${item.estime ? '≈ ' : ''}${v} kg`, 'Vente');
+  assert.match(html, /<span class="cam-valeur">≈ 2 kg<\/span>/);
+  assert.match(html, /<span class="cam-valeur">1 kg<\/span>/);
+});
+
+test('un libellé absent de l’ordre fixe est dessiné après les autres, avec une vraie couleur', () => {
+  const html = camembert([{ libelle: 'Inconnu', valeur: 1 }, { libelle: 'Premium', valeur: 1 }], String, 'Test', { ordre: ['Premium'] });
+  assert.doesNotMatch(html, /undefined/);
+  assert.match(html, /aria-label="Test : Premium 50 %, Inconnu 50 %"/);
+});
+
+test('« Autres » regroupant des valeurs estimées est lui aussi estimé (≈)', () => {
+  const items = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((libelle, i) => ({ libelle, valeur: 10 - i, estime: true }));
+  const autres = partsCamembert(items).at(-1);
+  assert.equal(autres?.libelle, 'Autres');
+  assert.equal(autres?.estime, true);
+});
