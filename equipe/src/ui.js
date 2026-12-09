@@ -1,5 +1,6 @@
 // Briques d'affichage partagées par les pages d'analyse (aucune règle métier).
 import { esc, fmtEur, fmtInt, fmtKg, fmtPct } from './format.js';
+import { camembert } from './camembert.js';
 
 /** @typedef {import('./core.js').Unite} Unite */
 
@@ -10,13 +11,15 @@ export const fmtUnite = (v, u) => (u === 'kg' ? `≈ ${fmtKg.format(v)} kg` : u 
 export const fmtDec = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 
 /**
- * Tableau croisé valeur × catégorie : valeur dans l'unité et part de la colonne.
- * @param {ReturnType<typeof import('./analyses.js').croiser>} c @param {Unite} unite @param {{titre: string, limite?: number}} opts
+ * Tableau croisé valeur × catégorie : valeur dans l'unité et part de la colonne, avec le camembert de la colonne Total.
+ * `sansCamembert: true` quand une pièce compte pour plusieurs valeurs (les parts n'auraient pas de sens).
+ * @param {ReturnType<typeof import('./analyses.js').croiser>} c @param {Unite} unite
+ * @param {{titre: string, limite?: number, sansCamembert?: boolean}} opts
  */
-export function tableCroisee(c, unite, { titre, limite = 15 }) {
+export function tableCroisee(c, unite, { titre, limite = 15, sansCamembert = false }) {
   if (!c.lignes.length) return '<p class="info">Aucune pièce dans la sélection.</p>';
   const lignes = c.lignes.slice(0, limite);
-  return `
+  const tableau = `
     <div class="defile"><table class="tableau croise">
       <thead><tr><th>${esc(titre)}</th>${c.categories.map((cat) => `<th class="num">${esc(cat)}</th>`).join('')}<th class="num">Total</th></tr></thead>
       <tbody>${lignes.map((l) => `<tr><td>${esc(l.valeur)}</td>${c.categories.map((cat) => {
@@ -24,9 +27,19 @@ export function tableCroisee(c, unite, { titre, limite = 15 }) {
         const p = c.totalCategorie[cat] ? v / c.totalCategorie[cat] : 0;
         return `<td class="num">${v ? `${fmtUnite(v, unite)} <span class="muted">${fmtPct.format(p)}</span>` : '<span class="muted">–</span>'}</td>`;
       }).join('')}<td class="num"><b>${fmtUnite(l.total, unite)}</b></td></tr>`).join('')}</tbody>
-    </table></div>
+    </table></div>`;
+  return `
+    ${!sansCamembert ? avecCamembert(tableau, c.lignes.map((l) => ({ libelle: l.valeur, valeur: l.total })), unite, titre) : tableau}
     ${c.lignes.length > limite ? `<p class="note">${c.lignes.length - limite} autres valeurs non affichées.</p>` : ''}
     ${unite === 'kg' ? '<p class="note">≈ : poids estimé au poids moyen de la catégorie.</p>' : ''}`;
+}
+
+/**
+ * Un tableau et, à sa droite (dessous sur écran étroit), le camembert des mêmes valeurs.
+ * @param {string} tableau @param {import('./camembert.js').Item[]} items @param {Unite} unite @param {string} titre
+ */
+export function avecCamembert(tableau, items, unite, titre) {
+  return `<div class="ca-duo"><div class="ca-duo-table">${tableau}</div>${camembert(items, (v) => fmtUnite(v, unite), titre)}</div>`;
 }
 
 /**

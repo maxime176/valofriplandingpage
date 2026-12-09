@@ -2,6 +2,7 @@
 import { enUnite, UNITES } from './core.js';
 import { NON_CLASSE } from './referentiel.js';
 import { esc, fmtEcart, fmtEur, fmtGrammes, fmtInt, fmtKg, fmtPct, fmtPrixCentimes, texteEnUnite } from './format.js';
+import { avecCamembert } from './ui.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
@@ -85,11 +86,11 @@ function repartition(g, etat) {
   return `
     <section class="card">
       <h2>Répartition par catégorie <span class="muted">(part en ${esc(unite)})</span></h2>
-      <div class="defile"><table class="bars repartition">
+      ${avecCamembert(`<div class="defile"><table class="bars repartition">
         <thead><tr><th></th><th></th><th${sel('kg')}>kg</th><th${sel('pieces')}>Pièces</th><th${sel('eur')}>Valeur v0</th><th class="num">Part</th></tr></thead>
         <tbody>${cats.filter((c) => c.categorie !== NON_CLASSE).map(ligne).join('')}</tbody>
         ${nc ? `<tbody class="a-part">${ligne(nc)}</tbody>` : ''}
-      </table></div>
+      </table></div>`, cats.map((c) => ({ libelle: c.categorie, valeur: enUnite(c, etat.unite) })), etat.unite, 'Répartition par catégorie')}
       <p class="note">Non classé : pièces dont la catégorie corrigée ne correspond à aucune catégorie Valofrip.
         ≈ : poids estimé au poids moyen de la catégorie (non classé : poids moyen de tout le scanné).</p>
     </section>`;

@@ -1,0 +1,12 @@
+/* Camemberts à côté des tableaux de répartition (La tonne, Analyses). */
+.ca-duo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+.ca-duo-table { min-width: 0; }
+.camembert { margin: 0; display: grid; gap: 12px; justify-items: center; }
+.camembert svg { width: 180px; height: 180px; }
+.camembert path, .camembert circle { stroke: #fff; stroke-width: 0.02; }
+.cam-legende { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .85rem; width: 100%; }
+.cam-legende li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 6px; align-items: center; }
+.cam-puce { width: 12px; height: 12px; border-radius: 3px; }
+.cam-libelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam-valeur { font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .ca-duo { grid-template-columns: 1fr; } }
