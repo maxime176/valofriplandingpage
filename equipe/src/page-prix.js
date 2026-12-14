@@ -1,6 +1,6 @@
 // Page « Fiabilité des prix » : confiance du prix v0, comparaison v0 / v2, gros écarts, avis sur v2.
 import { fiabilitePrix } from './analyses.js';
-import { esc, fmtInt, fmtPct, lienFiche } from './format.js';
+import { esc, fmtInt, fmtPct, lienPiece } from './format.js';
 import { barres, carte, fmtDec } from './ui.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
@@ -34,11 +34,11 @@ export function pagePrix(g, etat) {
   const gros = `
     <div class="defile table-haute"><table class="tableau">
       <thead><tr><th>Référence</th><th>Catégorie</th><th>Type</th><th>Marque</th><th class="num">v0</th><th class="num">v2</th><th class="num">Confiance</th></tr></thead>
-      <tbody>${f.grosEcarts.slice(0, 200).map((p) => `<tr><td>${lienFiche(p.ref)}</td><td>${esc(p.categorie)}</td><td>${esc(p.article)}</td><td>${esc(p.marque)}</td>
+      <tbody>${f.grosEcarts.slice(0, 200).map((p) => `<tr><td>${lienPiece(p.ref)}</td><td>${esc(p.categorie)}</td><td>${esc(p.article)}</td><td>${esc(p.marque)}</td>
         <td class="num">${fmtDec.format(/** @type {number} */ (p.prixV0))} €</td><td class="num">${fmtDec.format(/** @type {number} */ (p.prixV2))} €</td>
         <td class="num">${p.confiance == null ? '–' : fmtConf.format(p.confiance)}</td></tr>`).join('')}</tbody>
     </table></div>
-    <p class="note">${fmtInt.format(f.grosEcarts.length)} pièces : v2 au moins double ou au plus moitié de v0, avec au moins 10 € d'écart. Triées par écart décroissant${f.grosEcarts.length > 200 ? ', 200 premières affichées' : ''}. La référence ouvre la fiche Trosort.</p>`;
+    <p class="note">${fmtInt.format(f.grosEcarts.length)} pièces : v2 au moins double ou au plus moitié de v0, avec au moins 10 € d'écart. Triées par écart décroissant${f.grosEcarts.length > 200 ? ', 200 premières affichées' : ''}. La référence ouvre la fiche de la pièce, ↗ sa fiche Trosort.</p>`;
   return `
     <h1>Fiabilité des prix</h1>
     <p class="lead">Jusqu'où se fier au prix v0 du moteur Trosort, et que vaut l'estimation v2.</p>

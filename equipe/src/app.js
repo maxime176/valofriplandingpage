@@ -95,7 +95,7 @@ function showError(message) {
 }
 
 function currentPage() {
-  const id = location.hash.replace(/^#\//, '');
+  const id = location.hash.replace(/^#\//, '').split('?')[0]; // « #/recherche?ref=… » : page recherche
   return PAGES.find((p) => p.id === id) ?? PAGES[0];
 }
 
