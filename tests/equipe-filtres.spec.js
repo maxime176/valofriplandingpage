@@ -2,7 +2,7 @@
 // La base Supabase est simulée (aucun appel à la vraie base) avec trois pièces.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { baseSimulee, seConnecter } = require('./aides-equipe');
+const { baseSimulee, seConnecter, choisir, choixCoche } = require('./aides-equipe');
 
 const PIECES = [
   { ref: 'A20261126_100000', scanned: '2026-11-26 10:00:00', catalog: 'Women → Dresses', brand: 'Sézane', sorting_reason: 'x',
@@ -68,11 +68,30 @@ test('après une saisie, les comptes du filtre se mettent à jour', async ({ pag
   await page.getByLabel('Référence').fill('A20261126_080000');
   await page.getByLabel('Référence').press('Enter');
   const suivi = page.getByRole('region', { name: 'Suivi et publication' });
-  await suivi.getByLabel('Étape').selectOption('brouillon');
+  await choisir(suivi, 'Étape', 'brouillon');
   await suivi.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(suivi.getByRole('status')).toHaveText('Enregistré');
   await page.getByRole('link', { name: 'Analyses' }).click();
   const menu = page.locator('details.ms').filter({ has: page.getByText('Étape', { exact: true }) });
   await menu.locator('summary').click();
   await expect(menu.getByRole('listitem').filter({ hasText: 'brouillon' })).toContainText('1');
+});
+
+test('Analyses > Pièces : la référence ouvre la fiche de la pièce ; la fiche Trosort reste accessible', async ({ page }) => {
+  await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/analyses');
+  const ligne = page.getByRole('row', { name: /A20261126_090000/ });
+  await expect(ligne.getByRole('link', { name: 'Fiche Trosort de A20261126_090000' }))
+    .toHaveAttribute('href', 'https://app.trosort.com/validation/A20261126_090000');
+  await ligne.getByRole('link', { name: 'A20261126_090000', exact: true }).click();
+
+  await expect(page).toHaveURL(/#\/recherche$/); // l'adresse redevient celle de la page : recharger ne rouvre pas la fiche
+  await expect(page.getByRole('heading', { name: 'Recherche vêtement' })).toBeVisible();
+  await expect(page.locator('.bale-ref')).toContainText('Réf. A20261126_090000');
+  const suivi = page.getByRole('region', { name: 'Suivi et publication' });
+  await expect(choixCoche(suivi, 'Étape')).toHaveAccessibleName('publié');
+
+  // Retour arrière : on retrouve la liste des pièces.
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Analyses' })).toBeVisible();
 });

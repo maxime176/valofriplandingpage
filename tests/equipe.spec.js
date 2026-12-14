@@ -1,7 +1,7 @@
 // Espace d'équipe : parcours de saisie dans la fiche « Recherche vêtement ».
 // La base Supabase est simulée (aucun appel à la vraie base) avec deux pièces.
 const { test, expect } = require('@playwright/test');
-const { baseSimulee: base, seConnecter } = require('./aides-equipe');
+const { baseSimulee: base, seConnecter, choisir, choixCoche } = require('./aides-equipe');
 
 const vide = { condition_manuelle: null, etape: null, plateformes: null, vendu_sur: null, chemin_photos: null,
   titre: null, description: null, categorie_vinted: null, prix_publication: null, modifie_le: null };
@@ -30,8 +30,9 @@ test.use({ timezoneId: 'Europe/Paris' });
 test('la fiche montre la saisie existante et sa date de modification', async ({ page }) => {
   await baseSimulee(page);
   const suivi = await ouvrirFiche(page, 'A20261126_100000');
-  await expect(suivi.getByLabel('Condition manuelle')).toHaveValue('ok');
-  await expect(suivi.getByLabel('Étape')).toHaveValue('publié');
+  await expect(choixCoche(suivi, 'Condition manuelle')).toHaveAccessibleName('ok');
+  await expect(choixCoche(suivi, 'Étape')).toHaveAccessibleName('publié');
+  await expect(choixCoche(suivi, 'Vendu sur')).toHaveAccessibleName('non renseigné');
   await expect(suivi.getByRole('group', { name: 'Plateformes' }).getByLabel('Vinted')).toBeChecked();
   await expect(suivi.getByRole('group', { name: 'Plateformes' }).getByLabel('Beebs')).not.toBeChecked();
   await expect(suivi.getByLabel('Titre')).toHaveValue('Robe Sézane');
@@ -44,7 +45,7 @@ test('une saisie enregistrée n’envoie que les changements et reste affichée'
   const ecritures = await baseSimulee(page);
   const suivi = await ouvrirFiche(page, 'A20261126_090000');
   await expect(suivi).toContainText('Dernière modification : jamais modifiée');
-  await suivi.getByLabel('Étape').selectOption('brouillon');
+  await choisir(suivi, 'Étape', 'brouillon');
   await suivi.getByRole('group', { name: 'Plateformes' }).getByLabel('Vinted').check();
   await suivi.getByLabel('Prix publication (€)').fill('12,5');
   await suivi.getByLabel('Chemin photos').fill('D:\\Valofrip\\photos\\A20261126_090000');
@@ -61,7 +62,7 @@ test('une saisie enregistrée n’envoie que les changements et reste affichée'
   await page.getByLabel('Référence').press('Enter');
   await page.getByLabel('Référence').fill('A20261126_090000');
   await page.getByLabel('Référence').press('Enter');
-  await expect(suivi.getByLabel('Étape')).toHaveValue('brouillon');
+  await expect(choixCoche(suivi, 'Étape')).toHaveAccessibleName('brouillon');
   await expect(suivi.getByLabel('Prix publication (€)')).toHaveValue('12,5');
 
   // L'historique montre l'étape et la condition de chaque pièce consultée.
@@ -83,7 +84,7 @@ test('si la base échoue, un message s’affiche et la saisie est conservée', a
 test('une saisie incohérente est signalée et rien n’est envoyé', async ({ page }) => {
   const ecritures = await baseSimulee(page);
   const suivi = await ouvrirFiche(page, 'A20261126_090000');
-  await suivi.getByLabel('Vendu sur').selectOption('Vinted');
+  await choisir(suivi, 'Vendu sur', 'Vinted');
   await suivi.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(suivi.getByRole('alert')).toContainText('« Vendu sur » demande l’étape « vendu ».');
   expect(ecritures).toEqual([]);
@@ -111,4 +112,22 @@ test('quitter la page avec des modifications non enregistrées demande de choisi
   await expect(page).toHaveURL(/#\/recherche$/);
   await suivi.getByRole('button', { name: 'Abandonner' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contenu carton');
+});
+
+test('la fiche : prix en 3e position, condition / étape / vendu sur en cases à choix unique, « non renseigné » vide le champ', async ({ page }) => {
+  const ecritures = await baseSimulee(page);
+  const suivi = await ouvrirFiche(page, 'A20261126_100000');
+  const intitules = await suivi.locator('.sv-form > label, .sv-form > .sv-libelle').allInnerTexts();
+  expect(intitules.slice(0, 4)).toEqual(['Condition manuelle', 'Étape', 'Prix publication (€)', 'Plateformes']);
+  for (const groupe of ['Condition manuelle', 'Étape', 'Vendu sur']) {
+    await expect(suivi.getByRole('radiogroup', { name: groupe }).getByRole('radio', { name: 'non renseigné' })).toBeVisible();
+  }
+  await expect(suivi.getByRole('combobox')).toHaveCount(0); // plus de menu déroulant
+
+  await choisir(suivi, 'Condition manuelle', 'non renseigné');
+  await choisir(suivi, 'Condition manuelle', 'à laver');
+  await choisir(suivi, 'Étape', 'non renseigné');
+  await suivi.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(suivi.getByRole('status')).toHaveText('Enregistré');
+  expect(ecritures).toEqual([{ ref: 'A20261126_100000', corps: { condition_manuelle: 'à laver', etape: null } }]);
 });

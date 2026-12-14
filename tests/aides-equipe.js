@@ -53,4 +53,15 @@ async function seConnecter(page, chemin) {
   await page.getByRole('button', { name: 'Se connecter' }).click();
 }
 
-module.exports = { baseSimulee, seConnecter };
+/**
+ * Coche une valeur dans un groupe de cases à choix unique de la fiche (Condition manuelle, Étape, Vendu sur).
+ * @param {import('@playwright/test').Locator} suivi @param {string} groupe @param {string} valeur
+ */
+async function choisir(suivi, groupe, valeur) {
+  await suivi.getByRole('radiogroup', { name: groupe }).getByRole('radio', { name: valeur, exact: true }).check();
+}
+
+/** La case cochée d'un groupe à choix unique. @param {import('@playwright/test').Locator} suivi @param {string} groupe */
+const choixCoche = (suivi, groupe) => suivi.getByRole('radiogroup', { name: groupe }).getByRole('radio', { checked: true });
+
+module.exports = { baseSimulee, seConnecter, choisir, choixCoche };

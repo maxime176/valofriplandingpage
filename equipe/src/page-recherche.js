@@ -213,3 +213,20 @@ function historique(g) {
       </table>
     </section>`;
 }
+
+/** @param {Gisement} g */
+function controle(g) {
+  const { bales, enCours } = g.controleBales();
+  return `
+    <details class="card rv-controle">
+      <summary>Contrôle des bales : pièces déclarées par Trosort vs pièces affectées par l'app</summary>
+      <table class="tableau">
+        <thead><tr><th>Bale</th><th>Soufflerie</th><th>Type</th><th>Scellée le</th><th class="num">Items (Trosort)</th><th class="num">Affectées</th><th class="num">Écart</th></tr></thead>
+        <tbody>${bales.map((b) => `<tr><td>${b.serial}</td><td>${b.soufflerie}</td><td>${esc(b.nom)}</td><td>${esc(fmtDateHeure(b.scellee))}</td>
+          <td class="num">${b.items}</td><td class="num">${b.affectees}</td><td class="num">${b.ecart > 0 ? '+' : ''}${b.ecart}</td></tr>`).join('')}</tbody>
+      </table>
+      <p class="note">${fmtInt.format(enCours)} pièces scannées après la dernière bale scellée de leur soufflerie (bale en cours).
+        Écart positif = plus de pièces scannées que de pièces déclarées dans la bale (pièces recatégorisées à la main et déplacées :
+        Trosort ne met pas à jour le contenu de la bale).</p>
+    </details>`;
+}
