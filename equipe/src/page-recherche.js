@@ -37,8 +37,25 @@ function afficherPiece(ref) {
   try { sessionStorage.setItem(HISTORIQUE_KEY, JSON.stringify(etat.historique)); } catch { /* sans stockage */ }
 }
 
+/**
+ * Référence demandée par un lien vers la fiche (« #/recherche?ref=… », voir `adresseFiche`).
+ * L'adresse redevient « #/recherche » sans nouvelle entrée d'historique : le retour arrière ramène à la page d'origine.
+ */
+function refDemandee() {
+  const m = location.hash.match(/[?&]ref=([^&]*)/);
+  if (!m) return null;
+  history.replaceState(null, '', '#/recherche');
+  return decodeURIComponent(m[1]);
+}
+
 /** @param {Gisement} g */
 export function pageRecherche(g) {
+  const ref = refDemandee();
+  if (ref) {
+    etat.saisie = ref;
+    const trouves = g.rechercher(ref);
+    afficherPiece(trouves.length === 1 ? trouves[0].ref : null);
+  }
   return `
     <h1>Recherche vêtement</h1>
     <p class="lead">Saisissez ou scannez la référence du vêtement, puis Entrée : le carton (bale) où il est stocké s'affiche.

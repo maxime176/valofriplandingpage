@@ -39,6 +39,17 @@ export const urlSure = (url) => (url && /^https:\/\//i.test(url) ? url : null);
 export const lienFiche = (ref, texte = ref) =>
   `<a href="${esc(lienTrosort(ref))}" target="_blank" rel="noopener">${esc(texte)}</a>`;
 
+/** Adresse de la fiche d'une pièce dans l'espace (page Recherche vêtement). @param {string} ref */
+export const adresseFiche = (ref) => `#/recherche?ref=${encodeURIComponent(ref)}`;
+
+/**
+ * Référence cliquable vers la fiche de la pièce dans l'espace, suivie d'un petit lien vers sa fiche Trosort.
+ * @param {string} ref
+ */
+export const lienPiece = (ref) =>
+  `<a href="${esc(adresseFiche(ref))}">${esc(ref)}</a> <a class="lien-trosort" href="${esc(lienTrosort(ref))}" target="_blank" rel="noopener"
+    aria-label="Fiche Trosort de ${esc(ref)}" title="Fiche Trosort">↗</a>`;
+
 /** Prix en euros, au centime près si besoin (« – » si absent). @param {number | null} v */
 export const fmtPrix = (v) => (v == null ? '–' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(v)} €`);
 
@@ -53,7 +64,7 @@ export function telechargerCsv(nom, entetes, lignes) {
     return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const csv = [entetes, ...lignes].map((l) => l.map(cellule).join(';')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: nom });
   document.body.append(a);
   a.click();

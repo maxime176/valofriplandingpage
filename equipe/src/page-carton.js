@@ -1,6 +1,6 @@
 // Page « Contenu carton » : choisir un carton (Bale Serial Number) → les pièces qu'il contient.
 // Reprend à l'identique la page de l'app Streamlit (en-tête, 5 indicateurs, liste ou galerie, pièces retirées, export).
-import { esc, fmtDateHeure, fmtEur, fmtInt, fmtPrix, lienFiche, lienTrosort, telechargerCsv, urlSure } from './format.js';
+import { esc, fmtDateHeure, fmtEur, fmtInt, fmtPrix, lienPiece, lienTrosort, telechargerCsv, urlSure } from './format.js';
 import { etiquettesSuivi } from './fiche-suivi.js';
 import { textePlateformes } from './saisie.js';
 
@@ -122,7 +122,7 @@ export function liste(pieces, { carton = false, suiviEnColonnes = false } = {}) 
           const { mouvement, remarque } = etiquettes(p);
           return `<tr>
           <td>${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener"><img class="vignette" src="${esc(photo)}" alt="" loading="lazy"></a>` : ''}</td>
-          <td>${lienFiche(p.ref)}</td>${carton ? `<td>${esc(p.carton)}</td>` : ''}
+          <td>${lienPiece(p.ref)}</td>${carton ? `<td>${esc(p.carton)}</td>` : ''}
           <td>${esc(fmtDateHeure(p.scanne, true))}</td>
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${esc(p.taille)}</td><td>${esc(p.genre)}</td>
           <td>${esc(p.couleursBrutes || '–')}</td><td>${esc(p.etat)}</td><td>${esc(p.sortingReason)}</td>
@@ -141,7 +141,7 @@ export function galerie(pieces) {
     return `<figure class="galerie-item">
       ${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="Photo de ${esc(p.ref)}" loading="lazy"></a>` : '<div class="sans-photo">Pas de photo</div>'}
       <figcaption>
-        <b>${lienFiche(p.ref)}</b>
+        <b>${lienPiece(p.ref)}</b>
         <span>${esc(p.article)} · ${esc(p.marque)}</span>
         <span>Taille ${esc(p.taille)}</span>
         ${mouvement}${remarque}
@@ -159,7 +159,7 @@ function retirees(sorties) {
       <table class="tableau">
         <thead><tr><th>Référence</th><th>Catégorie machine</th><th>Catégorie corrigée</th><th>Carton actuel</th><th>Catégorie</th><th>Marque</th></tr></thead>
         <tbody>${sorties.map((p) => `<tr>
-          <td>${lienFiche(p.ref)}</td>
+          <td>${lienPiece(p.ref)}</td>
           <td>${esc(p.sortingLabel)}</td><td>${esc(p.sortingReason)}</td><td>${esc(p.carton)}</td>
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td></tr>`).join('')}</tbody>
       </table>
