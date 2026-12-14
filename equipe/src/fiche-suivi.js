@@ -16,15 +16,15 @@ const fmtPrixSaisie = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2,
 const libelleModifie = (iso) => `Dernière modification : ${iso ? fmtModifie.format(new Date(iso)).replace(',', '') : 'jamais modifiée'}`;
 
 /**
- * Liste déroulante avec une première option « non renseigné ».
+ * Cases à choix unique, précédées de « non renseigné » (qui vide le champ).
  * @param {string} nom @param {string} libelle @param {string[]} options @param {string | null} valeur
  */
-function liste(nom, libelle, options, valeur) {
-  return `<label for="sv-${nom}">${esc(libelle)}</label>
-    <select id="sv-${nom}" name="${nom}">
-      <option value="">non renseigné</option>
-      ${options.map((o) => `<option value="${esc(o)}"${o === valeur ? ' selected' : ''}>${esc(o)}</option>`).join('')}
-    </select>`;
+function choix(nom, libelle, options, valeur) {
+  return `<span class="sv-libelle" id="sv-${nom}">${esc(libelle)}</span>
+    <div class="sv-cases" role="radiogroup" aria-labelledby="sv-${nom}">
+      ${[['', 'non renseigné'], ...options.map((o) => [o, o])].map(([v, texte]) =>
+        `<label><input type="radio" name="${nom}" value="${esc(v)}"${v === (valeur ?? '') ? ' checked' : ''}> ${esc(texte)}</label>`).join('')}
+    </div>`;
 }
 
 /** @param {string} nom @param {string} libelle @param {string | null} valeur @param {string} [attrs] */
@@ -48,19 +48,19 @@ export function suivi(p) {
     <section class="sv" aria-labelledby="sv-entete" data-ref="${esc(p.ref)}">
       <h3 id="sv-entete">Suivi et publication</h3>
       <form id="sv-form" class="sv-form" autocomplete="off" novalidate>
-        ${liste('condition_manuelle', 'Condition manuelle', CONDITIONS, s.condition_manuelle)}
-        ${liste('etape', 'Étape', ETAPES, s.etape)}
+        ${choix('condition_manuelle', 'Condition manuelle', CONDITIONS, s.condition_manuelle)}
+        ${choix('etape', 'Étape', ETAPES, s.etape)}
+        ${champ('prix_publication', 'Prix publication (€)',
+          s.prix_publication == null ? null : fmtPrixSaisie.format(s.prix_publication), 'inputmode="decimal"')}
         <span class="sv-libelle" id="sv-plateformes">Plateformes</span>
         <div class="sv-cases" role="group" aria-labelledby="sv-plateformes">
           ${PLATEFORMES.map((pl) => `<label><input type="checkbox" name="plateformes" value="${esc(pl)}"${s.plateformes?.includes(pl) ? ' checked' : ''}> ${esc(pl)}</label>`).join('')}
         </div>
-        ${liste('vendu_sur', 'Vendu sur', PLATEFORMES, s.vendu_sur)}
+        ${choix('vendu_sur', 'Vendu sur', PLATEFORMES, s.vendu_sur)}
         ${champ('titre', 'Titre', s.titre)}
         ${champ('categorie_vinted', 'Catégorie_vinted', s.categorie_vinted)}
         <label for="sv-description">Description</label>
         <textarea id="sv-description" name="description" rows="4">${esc(s.description ?? '')}</textarea>
-        ${champ('prix_publication', 'Prix publication (€)',
-          s.prix_publication == null ? null : fmtPrixSaisie.format(s.prix_publication), 'inputmode="decimal"')}
         <label for="sv-chemin_photos">Chemin photos</label>
         <div class="sv-ligne">
           <input id="sv-chemin_photos" name="chemin_photos" type="text" value="${esc(s.chemin_photos ?? '')}" spellcheck="false">
