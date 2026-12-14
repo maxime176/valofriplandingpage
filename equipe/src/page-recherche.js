@@ -37,8 +37,25 @@ function afficherPiece(ref) {
   try { sessionStorage.setItem(HISTORIQUE_KEY, JSON.stringify(etat.historique)); } catch { /* sans stockage */ }
 }
 
+/**
+ * Référence demandée par un lien vers la fiche (« #/recherche?ref=… », voir `adresseFiche`).
+ * L'adresse redevient « #/recherche » sans nouvelle entrée d'historique : le retour arrière ramène à la page d'origine.
+ */
+function refDemandee() {
+  const m = location.hash.match(/[?&]ref=([^&]*)/);
+  if (!m) return null;
+  history.replaceState(null, '', '#/recherche');
+  return decodeURIComponent(m[1]);
+}
+
 /** @param {Gisement} g */
 export function pageRecherche(g) {
+  const ref = refDemandee();
+  if (ref) {
+    etat.saisie = ref;
+    const trouves = g.rechercher(ref);
+    afficherPiece(trouves.length === 1 ? trouves[0].ref : null);
+  }
   return `
     <h1>Recherche vêtement</h1>
     <p class="lead">Saisissez ou scannez la référence du vêtement, puis Entrée : le carton (bale) où il est stocké s'affiche.
@@ -195,21 +212,4 @@ function historique(g) {
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${etiquettesSuivi(p)}</td><td>${lienFiche(p.ref, 'fiche Trosort')}</td></tr>`).join('')}</tbody>
       </table>
     </section>`;
-}
-
-/** @param {Gisement} g */
-function controle(g) {
-  const { bales, enCours } = g.controleBales();
-  return `
-    <details class="card rv-controle">
-      <summary>Contrôle des bales : pièces déclarées par Trosort vs pièces affectées par l'app</summary>
-      <table class="tableau">
-        <thead><tr><th>Bale</th><th>Soufflerie</th><th>Type</th><th>Scellée le</th><th class="num">Items (Trosort)</th><th class="num">Affectées</th><th class="num">Écart</th></tr></thead>
-        <tbody>${bales.map((b) => `<tr><td>${b.serial}</td><td>${b.soufflerie}</td><td>${esc(b.nom)}</td><td>${esc(fmtDateHeure(b.scellee))}</td>
-          <td class="num">${b.items}</td><td class="num">${b.affectees}</td><td class="num">${b.ecart > 0 ? '+' : ''}${b.ecart}</td></tr>`).join('')}</tbody>
-      </table>
-      <p class="note">${fmtInt.format(enCours)} pièces scannées après la dernière bale scellée de leur soufflerie (bale en cours).
-        Écart positif = plus de pièces scannées que de pièces déclarées dans la bale (pièces recatégorisées à la main et déplacées :
-        Trosort ne met pas à jour le contenu de la bale).</p>
-    </details>`;
 }
