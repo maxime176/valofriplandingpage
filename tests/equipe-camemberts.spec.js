@@ -1,7 +1,7 @@
 // Espace d'équipe : camemberts à côté des tableaux de répartition (La tonne, Analyses).
 // La base Supabase est simulée (aucun appel à la vraie base) avec quatre pièces.
 const { test, expect } = require('@playwright/test');
-const { baseSimulee, seConnecter } = require('./aides-equipe');
+const { baseSimulee, seConnecter, choisir } = require('./aides-equipe');
 
 const PIECES = [
   { ref: 'A1', scanned: '2026-11-26 10:00:00', catalog: 'Women → Dresses', brand: 'Sézane', sorting_reason: 'Premium', price_v0: 40 },
@@ -119,8 +119,8 @@ test('Hypothèses vs réel : une vente saisie dans une fiche apparaît dans la v
   await page.getByLabel('Référence').fill('A3');
   await page.getByLabel('Référence').press('Enter');
   const suivi = page.getByRole('region', { name: 'Suivi et publication' });
-  await suivi.getByLabel('Étape').selectOption('vendu');
-  await suivi.getByLabel('Vendu sur').selectOption('Vinted');
+  await choisir(suivi, 'Étape', 'vendu');
+  await choisir(suivi, 'Vendu sur', 'Vinted');
   await suivi.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(suivi.getByRole('status')).toHaveText('Enregistré');
 
