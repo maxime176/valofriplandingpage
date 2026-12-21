@@ -27,6 +27,7 @@ test('une pièce lue en base garde sa saisie et sa date de modification', () => 
   assert.deepEqual(a?.saisie, {
     condition_manuelle: 'ok', etape: 'publié', plateformes: ['Vinted'], vendu_sur: null,
     chemin_photos: 'D:\\photos\\A1', titre: 'Robe', description: null, categorie_vinted: 'Femme > Robes', prix_publication: 12.5,
+    kiabi: false, // colonne absente : pas Kiabi
   });
   assert.equal(a?.modifieLe, '2026-12-08T21:00:00+00:00');
   assert.equal(gisement().piece('B2')?.saisie.etape, null);
