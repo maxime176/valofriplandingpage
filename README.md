@@ -13,7 +13,7 @@ Outil interne des co-fondateurs (valofrip.fr/equipe), réservé au compte `conta
 ### La base
 
 - Tables :
-  - `pieces` : une ligne par vêtement, clé `ref`. Colonnes de scan, figées, et colonnes de saisie : `condition_manuelle`, `etape`, `plateformes`, `vendu_sur`, `chemin_photos`, `titre`, `description`, `categorie_vinted`, `prix_publication`, et `modifie_le` (rempli automatiquement à chaque modification).
+  - `pieces` : une ligne par vêtement, clé `ref`. Colonnes de scan, figées, et colonnes de saisie : `condition_manuelle`, `etape`, `plateformes`, `vendu_sur`, `chemin_photos`, `titre`, `description`, `categorie_vinted`, `prix_publication`, `kiabi` (oui / non, non par défaut ; aussi modifiable par une case dans Analyses > Pièces), et `modifie_le` (rempli automatiquement à chaque modification).
   - `bales` : les cartons.
   - `referentiel` : hypothèses et pesées, en JSON.
 - Listes de valeurs imposées par la base, même en SQL :
