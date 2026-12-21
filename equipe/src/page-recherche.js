@@ -176,8 +176,8 @@ function fiche(p) {
   return `
     <section class="rv-fiche">
       <div class="rv-photo">
-        ${photo ? `<img src="${esc(photo)}" alt="Photo de ${esc(p.ref)}" loading="lazy">
-          <a class="bouton" href="${esc(photo)}" target="_blank" rel="noopener">Ouvrir la photo en grand</a>`
+        ${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener" data-visionneuse="${esc(p.ref)}" aria-label="Agrandir la photo de ${esc(p.ref)}"><img src="${esc(photo)}" alt="Photo de ${esc(p.ref)}" loading="lazy"></a>
+          <a class="bouton" href="${esc(photo)}" target="_blank" rel="noopener" data-visionneuse="${esc(p.ref)}">Agrandir la photo</a>`
           : '<p class="info">Pas de photo disponible.</p>'}
         <a class="bouton" href="${esc(lienTrosort(p.ref))}" target="_blank" rel="noopener">Fiche Trosort</a>
       </div>
