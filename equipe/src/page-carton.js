@@ -122,7 +122,7 @@ export function liste(pieces, { carton = false, suiviEnColonnes = false } = {}) 
           const photo = urlSure(p.photo);
           const { mouvement, remarque } = etiquettes(p);
           return `<tr>
-          <td>${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener"><img class="vignette" src="${esc(photo)}" alt="" loading="lazy"></a>` : ''}</td>
+          <td>${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener" data-visionneuse="${esc(p.ref)}" aria-label="Agrandir la photo de ${esc(p.ref)}"><img class="vignette" src="${esc(photo)}" alt="" loading="lazy"></a>` : ''}</td>
           <td>${lienPiece(p.ref)}</td>${carton ? `<td>${esc(p.carton)}</td>` : ''}
           <td>${esc(fmtDateHeure(p.scanne, true))}</td>
           <td>${esc(p.article)}</td><td>${esc(p.marque)}</td><td>${esc(p.taille)}</td><td>${esc(p.genre)}</td>
@@ -143,7 +143,7 @@ export function galerie(pieces, { kiabi = false } = {}) {
     const photo = urlSure(p.photo);
     const { mouvement, remarque } = etiquettes(p);
     return `<figure class="galerie-item">
-      ${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="Photo de ${esc(p.ref)}" loading="lazy"></a>` : '<div class="sans-photo">Pas de photo</div>'}
+      ${photo ? `<a href="${esc(photo)}" target="_blank" rel="noopener" data-visionneuse="${esc(p.ref)}" aria-label="Agrandir la photo de ${esc(p.ref)}"><img src="${esc(photo)}" alt="Photo de ${esc(p.ref)}" loading="lazy"></a>` : '<div class="sans-photo">Pas de photo</div>'}
       <figcaption>
         <b>${lienPiece(p.ref)}</b>
         <span>${esc(p.article)} · ${esc(p.marque)}</span>

@@ -6,6 +6,7 @@ import { esc } from './format.js';
 import { pageTonne } from './page-tonne.js';
 import { pageHypotheses, monterHypotheses } from './page-hypotheses.js';
 import { brancherCamemberts } from './camembert-ui.js';
+import { brancherVisionneuse } from './visionneuse.js';
 import { pageValeur, monterValeur } from './page-valeur.js';
 import { pageAnalyses, monterAnalyses } from './page-analyses.js';
 import { pagePrix } from './page-prix.js';
@@ -51,7 +52,7 @@ let forcerNavigation = false;
 /** Barre de filtres montée, et nombre de saisies pris en compte dans ses comptes. */
 let barre = /** @type {ReturnType<typeof mountFilterBar> | null} */ (null);
 let saisiesComptees = 0;
-/** Sélecteurs Pièces / kg des camemberts : branchés une seule fois sur la zone des pages. */
+/** Sélecteurs Pièces / kg des camemberts et visionneuse des photos : branchés une seule fois sur la zone des pages. */
 let camembertsBranches = false;
 
 /** État partagé par toutes les pages : filtres globaux et unité. Conservé le temps de la session. @type {Etat} */
@@ -75,7 +76,7 @@ function enterApp(data) {
   /** @type {HTMLAnchorElement} */ (document.querySelector('.brand')).href = HOME;
   $('nav').innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${esc(p.label)}</a>`).join('');
   saisiesComptees = 0;
-  if (!camembertsBranches) { brancherCamemberts($('page')); camembertsBranches = true; }
+  if (!camembertsBranches) { brancherCamemberts($('page')); brancherVisionneuse($('page')); camembertsBranches = true; }
   barre = mountFilterBar($('filterbar'), gisement, etat, () => { saveEtat(); render(); });
   if (!location.hash) location.hash = HOME;
   render();

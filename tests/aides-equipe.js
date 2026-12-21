@@ -3,7 +3,7 @@
 
 const SUPABASE = 'https://oxyinnnxapsvhavbuwef.supabase.co';
 const COLONNES = ['ref', 'scanned', 'catalog', 'brand', 'sorting_reason', 'price_v0', 'condition_manuelle', 'etape',
-  'plateformes', 'vendu_sur', 'chemin_photos', 'titre', 'description', 'categorie_vinted', 'prix_publication', 'kiabi', 'modifie_le'];
+  'plateformes', 'vendu_sur', 'chemin_photos', 'photo_url', 'titre', 'description', 'categorie_vinted', 'prix_publication', 'kiabi', 'modifie_le'];
 
 /** Une ligne de `pieces` complète (colonnes absentes = null). @param {Record<string, unknown>} p */
 const ligne = (p) => Object.fromEntries(COLONNES.map((c) => [c, p[c] ?? null]));
