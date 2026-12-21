@@ -190,6 +190,12 @@ async function start() {
   });
 
   window.addEventListener('hashchange', surNavigation);
+  // Saisies enregistrées sans changer de page (cases Kiabi d'Analyses) : la barre de filtres recompte.
+  document.addEventListener('valofrip:saisies', () => {
+    if (!barre || !gisement) return;
+    saisiesComptees = gisement.nbSaisies();
+    barre.rafraichirComptes();
+  });
 
   try {
     if (!(await reprendreSession())) return showLogin();

@@ -134,8 +134,11 @@ export function liste(pieces, { carton = false, suiviEnColonnes = false } = {}) 
     </div>`;
 }
 
-/** Vue galerie des pièces (aussi utilisée par Analyses › Pièces). @param {Piece[]} pieces */
-export function galerie(pieces) {
+/**
+ * Vue galerie des pièces (aussi utilisée par Analyses › Pièces, avec la case Kiabi enregistrée aussitôt).
+ * @param {Piece[]} pieces @param {{kiabi?: boolean}} [opts]
+ */
+export function galerie(pieces, { kiabi = false } = {}) {
   return `<div class="galerie">${pieces.map((p) => {
     const photo = urlSure(p.photo);
     const { mouvement, remarque } = etiquettes(p);
@@ -145,6 +148,7 @@ export function galerie(pieces) {
         <b>${lienPiece(p.ref)}</b>
         <span>${esc(p.article)} · ${esc(p.marque)}</span>
         <span>Taille ${esc(p.taille)}</span>
+        ${kiabi ? `<label class="gal-kiabi"><input type="checkbox" data-kiabi="${esc(p.ref)}" aria-label="Kiabi ${esc(p.ref)}"${p.saisie.kiabi ? ' checked' : ''}> Kiabi</label>` : ''}
         ${mouvement}${remarque}
       </figcaption>
     </figure>`;
