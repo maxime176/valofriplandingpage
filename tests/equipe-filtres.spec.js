@@ -184,3 +184,16 @@ test('« Décocher Kiabi » : annuler ne change rien ; seules les pièces à cha
   await expect(page.locator('#an-statut')).toHaveText('Kiabi décoché pour 1 pièce');
   expect(ecritures).toEqual([{ ref: 'A20261126_100000', corps: { kiabi: false } }]);
 });
+
+test('les nombres d’un menu de filtre comptent les pièces filtrées, pas toute la base', async ({ page }) => {
+  await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/analyses');
+  const menuEtape = page.locator('details.ms').filter({ has: page.getByText('Étape', { exact: true }) });
+  await menuEtape.locator('summary').click();
+  await expect(menuEtape.getByRole('checkbox', { name: /^non renseigné\s+1$/ })).toBeVisible();
+  await menuEtape.locator('summary').click();
+  await cocher(page, 'Condition manuelle', 'ok'); // A20261126_100000 (non publié) et A20261126_090000 (publié)
+  await menuEtape.locator('summary').click();
+  await expect(menuEtape.getByRole('checkbox', { name: /^non renseigné\s+0$/ })).toBeVisible();
+  await expect(menuEtape.getByRole('checkbox', { name: /^publié\s+1$/ })).toBeVisible();
+});

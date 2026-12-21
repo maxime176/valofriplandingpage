@@ -29,3 +29,4 @@
 .gal-kiabi input { width: 20px; height: 20px; margin: 0; accent-color: var(--teal); cursor: pointer; }
 .an-masse-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .an-masse { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; }
+.ms-vide .ms-opt { color: var(--muted); }

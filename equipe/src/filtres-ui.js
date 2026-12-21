@@ -14,7 +14,8 @@ import { esc, fmtInt } from './format.js';
  * @param {Gisement} g
  * @param {Etat} etat (modifié en place)
  * @param {() => void} onChange
- * @returns {{rafraichirComptes: () => void}} remet à jour le nombre de pièces de chaque valeur (après une saisie)
+ * Chaque valeur d'un menu affiche son nombre de pièces parmi celles retenues par les autres filtres.
+ * @returns {{rafraichirComptes: () => void}} remet à jour ces nombres (après une saisie)
  */
 export function mountFilterBar(root, g, etat, onChange) {
   const [categorie, ...prioritaires] = DIMENSIONS.filter((d) => d.prioritaire);
@@ -153,9 +154,39 @@ export function mountFilterBar(root, g, etat, onChange) {
     }
   });
 
-  /** Remet les contrôles, le compteur et les pastilles en accord avec l'état. */
+  /**
+   * Nombre de pièces de chaque valeur d'un menu, parmi les pièces retenues par les autres filtres : le filtre du
+   * menu lui-même n'est pas appliqué, pour que ses autres valeurs gardent leur nombre et restent utiles à cocher.
+   * @param {CleFiltre} cle
+   */
+  function comptesParValeur(cle) {
+    const dim = /** @type {Dimension} */ (DIMENSIONS.find((d) => d.cle === cle));
+    const { [cle]: _sansCeFiltre, ...autres } = /** @type {Record<string, any>} */ (etat.filtres);
+    /** @type {Map<string, number>} */
+    const n = new Map();
+    for (const p of g.filtrer(autres)) {
+      const v = dim.valeurs(p);
+      for (const x of Array.isArray(v) ? v : [v]) if (x != null) n.set(String(x), (n.get(String(x)) ?? 0) + 1);
+    }
+    return n;
+  }
+
+  /** Nombre de pièces de chaque valeur des menus. */
+  function compter() {
+    for (const ms of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.ms'))) {
+      const n = comptesParValeur(/** @type {CleFiltre} */ (ms.dataset.cle));
+      for (const span of /** @type {NodeListOf<HTMLElement>} */ (ms.querySelectorAll('.ms-n'))) {
+        const nb = n.get(/** @type {string} */ (span.dataset.valeur)) ?? 0;
+        span.textContent = fmtInt.format(nb);
+        /** @type {HTMLElement} */ (span.closest('li')).classList.toggle('ms-vide', nb === 0);
+      }
+    }
+  }
+
+  /** Remet les contrôles, les nombres, le compteur et les pastilles en accord avec l'état. */
   function synchroniser() {
     const f = etat.filtres;
+    compter();
     for (const groupe of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.fb-chips'))) {
       const sel = /** @type {string[]} */ (f[/** @type {CleFiltre} */ (groupe.dataset.cle)] ?? []);
       for (const chip of /** @type {NodeListOf<HTMLElement>} */ (groupe.querySelectorAll('.chip'))) {
@@ -191,14 +222,6 @@ export function mountFilterBar(root, g, etat, onChange) {
   synchroniser();
 
   return {
-    rafraichirComptes() {
-      for (const ms of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.ms'))) {
-        const n = new Map(g.options(/** @type {CleFiltre} */ (ms.dataset.cle)).map((o) => [o.valeur, o.pieces]));
-        for (const span of /** @type {NodeListOf<HTMLElement>} */ (ms.querySelectorAll('.ms-n'))) {
-          span.textContent = fmtInt.format(n.get(/** @type {string} */ (span.dataset.valeur)) ?? 0);
-        }
-      }
-      synchroniser();
-    },
+    rafraichirComptes: synchroniser,
   };
 }
