@@ -32,13 +32,15 @@ async function baseSimulee(page, pieces, options = {}) {
     }
     const table = url.pathname.replace('/rest/v1/', '');
     if (req.method() === 'PATCH') {
-      const ref = String(url.searchParams.get('ref')).replace(/^eq\./, '');
+      // Une pièce (« ref=eq.X ») ou un lot (« ref=in.(X,Y) ») : une écriture notée par pièce.
+      const filtre = String(url.searchParams.get('ref'));
+      const refs = filtre.startsWith('in.(') ? filtre.slice(4, -1).split(',') : [filtre.replace(/^eq\./, '')];
       const corps = req.postDataJSON();
-      ecritures.push({ ref, corps });
+      for (const ref of refs) ecritures.push({ ref, corps });
       if (options.echec) return route.fulfill({ status: 500, json: { message: 'panne' } });
-      const l = tables.pieces.find((p) => p.ref === ref);
-      Object.assign(l, corps, { modifie_le: '2026-12-08T22:30:00+00:00' });
-      return route.fulfill({ json: [l] });
+      const lignes = tables.pieces.filter((p) => refs.includes(String(p.ref)));
+      for (const l of lignes) Object.assign(l, corps, { modifie_le: '2026-12-08T22:30:00+00:00' });
+      return route.fulfill({ json: lignes });
     }
     const debut = Number(url.searchParams.get('offset'));
     return route.fulfill({ json: tables[table].slice(debut, debut + Number(url.searchParams.get('limit'))) });

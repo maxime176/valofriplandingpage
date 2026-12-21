@@ -159,3 +159,30 @@ export async function enregistrerSaisie(ref, changements) {
   if (!ligne) throw new Error('Enregistrement impossible : pièce introuvable ou droits insuffisants.');
   return ligne.modifie_le ?? null;
 }
+
+/** Pièces par requête groupée : l'adresse reste courte (≈ 2 000 caractères). */
+const LOT = 100;
+
+/**
+ * Enregistre les mêmes changements sur plusieurs pièces, par lots de LOT. Après chaque lot réussi, `apresLot`
+ * reçoit les pièces enregistrées et leur date de modification ; une erreur arrête là (les lots déjà faits restent).
+ * @param {string[]} refs @param {Partial<import('./saisie.js').Saisie>} changements
+ * @param {(lignes: {ref: string, modifie_le: string | null}[]) => void} apresLot
+ */
+export async function enregistrerEnMasse(refs, changements, apresLot) {
+  for (let debut = 0; debut < refs.length; debut += LOT) {
+    const lot = refs.slice(debut, debut + LOT).map(encodeURIComponent).join(',');
+    const res = await appel(`/rest/v1/pieces?ref=in.(${lot})&select=ref,modifie_le`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${await jeton()}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify(changements),
+    });
+    if (!res.ok) throw new Error(`Enregistrement impossible (${res.status}). Réessayez.`);
+    apresLot(await res.json());
+  }
+}
