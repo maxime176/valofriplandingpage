@@ -7,7 +7,7 @@ import { carte, fmtDec, tableCroisee } from './ui.js';
 import { galerie, liste } from './page-carton.js';
 import { tableExport } from './export-pieces.js';
 import { textePlateformes } from './saisie.js';
-import { enregistrerSaisie } from './supabase.js';
+import { enregistrerEnMasse, enregistrerSaisie } from './supabase.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
@@ -55,6 +55,10 @@ export function monterAnalyses(root, g, signal, etat) {
     if (cible.closest('#an-plus')) { etatPage.affichees += PAR_PAGE; afficher(); }
     if (cible.closest('#an-export')) exporter(g.filtrer(etat.filtres));
     if (cible.closest('#an-sauvegarde')) sauvegarder(g);
+    const masse = cible.closest('[data-masse]');
+    if (masse instanceof HTMLElement) demanderMasse(root, masse.dataset.masse === 'oui');
+    if (cible.closest('#an-masse-annuler')) cacherMasse(root);
+    if (cible.closest('#an-masse-confirmer')) appliquerMasse(root, g, etat, afficher);
   }, { signal });
   root.addEventListener('change', (ev) => {
     const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -78,12 +82,70 @@ async function enregistrerKiabi(root, g, caseKiabi) {
     const modifieLe = await enregistrerSaisie(ref, { kiabi });
     g.appliquerSaisie(ref, { kiabi }, modifieLe);
     statut.textContent = `Kiabi enregistré pour ${ref}`;
+    signalerSaisies();
   } catch (e) {
     caseKiabi.checked = !kiabi;
     statut.textContent = e instanceof Error ? e.message : String(e);
   } finally {
     caseKiabi.disabled = false;
   }
+}
+
+/** Prévient l'application que des saisies ont changé : la barre de filtres recompte (app.js). */
+const signalerSaisies = () => document.dispatchEvent(new CustomEvent('valofrip:saisies'));
+
+/** « la pièce » ou « les 12 pièces ». @param {number} n */
+const lesPieces = (n) => (n === 1 ? 'la pièce' : `les ${fmtInt.format(n)} pièces`);
+/** « 1 pièce », « 12 pièces ». @param {number} n */
+const nPieces = (n) => `${fmtInt.format(n)} pièce${n > 1 ? 's' : ''}`;
+
+/** Valeur Kiabi en attente de confirmation (null : rien en attente). */
+let masseEnAttente = /** @type {boolean | null} */ (null);
+
+/** Demande confirmation avant de cocher (ou décocher) Kiabi pour toutes les pièces filtrées. @param {HTMLElement} root @param {boolean} kiabi */
+function demanderMasse(root, kiabi) {
+  masseEnAttente = kiabi;
+  const boite = /** @type {HTMLElement} */ (root.querySelector('#an-masse'));
+  const n = Number(boite.dataset.nombre);
+  boite.querySelector('.an-masse-texte').textContent = `${kiabi ? 'Cocher' : 'Décocher'} Kiabi pour ${lesPieces(n)} filtrée${n > 1 ? 's' : ''} ?`;
+  boite.hidden = false;
+}
+
+/** @param {HTMLElement} root */
+function cacherMasse(root) {
+  masseEnAttente = null;
+  /** @type {HTMLElement} */ (root.querySelector('#an-masse')).hidden = true;
+}
+
+/**
+ * Coche (ou décoche) Kiabi pour toutes les pièces filtrées ; seules celles à changer sont envoyées, par lots.
+ * Si un lot échoue, les lots déjà enregistrés restent et le message dit combien.
+ * @param {HTMLElement} root @param {Gisement} g @param {Etat} etat @param {() => void} afficher
+ */
+async function appliquerMasse(root, g, etat, afficher) {
+  const kiabi = masseEnAttente;
+  if (kiabi === null) return;
+  const aChanger = g.filtrer(etat.filtres).filter((p) => p.saisie.kiabi !== kiabi).map((p) => p.ref);
+  const verbe = kiabi ? 'coché' : 'décoché';
+  /** @param {string} texte */
+  const dire = (texte) => { /** @type {HTMLElement} */ (root.querySelector('#an-statut')).textContent = texte; };
+  cacherMasse(root);
+  if (!aChanger.length) return dire(`Rien à changer : Kiabi est déjà ${verbe} pour toutes ces pièces`);
+  for (const b of root.querySelectorAll('[data-masse]')) /** @type {HTMLButtonElement} */ (b).disabled = true;
+  dire(`Enregistrement de ${nPieces(aChanger.length)}…`);
+  let faites = 0;
+  let message = `Kiabi ${verbe} pour ${nPieces(aChanger.length)}`;
+  try {
+    await enregistrerEnMasse(aChanger, { kiabi }, (lignes) => {
+      for (const l of lignes) g.appliquerSaisie(l.ref, { kiabi }, l.modifie_le);
+      faites += lignes.length;
+    });
+  } catch (e) {
+    message = `Enregistrement interrompu : Kiabi ${verbe} pour ${nPieces(faites)} sur ${aChanger.length}. ${e instanceof Error ? e.message : String(e)}`;
+  }
+  afficher();
+  dire(message);
+  if (faites) signalerSaisies();
 }
 
 /**
@@ -146,12 +208,21 @@ function pieces(ps) {
       <div class="cc-barre">
         <h2>${fmtInt.format(ps.length)} pièces <span class="muted">(ordre de scan)</span></h2>
         <span id="an-statut" class="muted" role="status"></span>
+        <div class="an-masse-boutons">
+          <button type="button" class="bouton bouton-inline" data-masse="oui">Cocher Kiabi pour ${lesPieces(ps.length)}</button>
+          <button type="button" class="bouton bouton-inline" data-masse="non">Décocher Kiabi pour ${lesPieces(ps.length)}</button>
+        </div>
         <div class="fb-units" role="radiogroup" aria-label="Affichage">
           <button type="button" role="radio" data-vue="liste" aria-checked="${etatPage.vue === 'liste'}">Liste</button>
           <button type="button" role="radio" data-vue="galerie" aria-checked="${etatPage.vue === 'galerie'}">Galerie</button>
         </div>
       </div>
-      ${etatPage.vue === 'galerie' ? galerie(vues) : liste(vues, { carton: true, suiviEnColonnes: true })}
+      <div id="an-masse" class="alerte an-masse" data-nombre="${ps.length}" hidden>
+        <span class="an-masse-texte"></span>
+        <button type="button" class="bouton bouton-inline" id="an-masse-confirmer">Confirmer</button>
+        <button type="button" class="bouton bouton-inline" id="an-masse-annuler">Annuler</button>
+      </div>
+      ${etatPage.vue === 'galerie' ? galerie(vues, { kiabi: true }) : liste(vues, { carton: true, suiviEnColonnes: true })}
       ${reste > 0 ? `<p class="plus"><button type="button" class="bouton bouton-inline" id="an-plus">Afficher ${fmtInt.format(Math.min(PAR_PAGE, reste))} pièces de plus</button>
         <span class="muted">${fmtInt.format(vues.length)} affichées sur ${fmtInt.format(tri.length)}</span></p>` : ''}
     </section>`;

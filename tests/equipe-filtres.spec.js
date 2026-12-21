@@ -139,3 +139,48 @@ test('Analyses > Pièces : si l’enregistrement échoue, la case revient et un 
   await expect(page.locator('#an-statut')).toContainText('Enregistrement impossible');
   await expect(caseA).not.toBeChecked();
 });
+
+test('Analyses > Pièces, vue galerie : chaque pièce a sa case Kiabi, enregistrée aussitôt', async ({ page }) => {
+  const ecritures = await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/analyses');
+  await page.getByRole('radio', { name: 'Galerie' }).click();
+  const galerie = page.locator('.galerie');
+  await expect(galerie.getByRole('checkbox', { name: /^Kiabi / })).toHaveCount(3);
+  await galerie.getByRole('checkbox', { name: 'Kiabi A20261126_100000' }).check();
+  await expect(page.locator('#an-statut')).toHaveText('Kiabi enregistré pour A20261126_100000');
+  expect(ecritures).toEqual([{ ref: 'A20261126_100000', corps: { kiabi: true } }]);
+});
+
+test('Analyses > Pièces : « Cocher Kiabi » s’applique à toutes les pièces filtrées, après confirmation', async ({ page }) => {
+  const ecritures = await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/analyses');
+  await cocher(page, 'Condition manuelle', 'ok'); // 2 pièces sur 3
+  await page.getByRole('button', { name: 'Cocher Kiabi pour les 2 pièces', exact: true }).click();
+  await expect(page.locator('#an-masse')).toContainText('Cocher Kiabi pour les 2 pièces filtrées ?');
+  expect(ecritures).toEqual([]); // rien avant la confirmation
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.locator('#an-statut')).toHaveText('Kiabi coché pour 2 pièces');
+  expect(ecritures.map((e) => e.ref).sort()).toEqual(['A20261126_090000', 'A20261126_100000']);
+  expect(ecritures.every((e) => e.corps.kiabi === true)).toBe(true);
+  for (const ref of ['A20261126_090000', 'A20261126_100000']) {
+    await expect(page.getByRole('table').getByRole('checkbox', { name: `Kiabi ${ref}` })).toBeChecked();
+  }
+  // Les comptes du filtre suivent : 2 pièces Kiabi.
+  const menu = page.locator('details.ms').filter({ has: page.getByText('Kiabi', { exact: true }) });
+  await menu.locator('summary').click();
+  await expect(menu.getByRole('checkbox', { name: /^oui\s+2$/ })).toBeVisible();
+});
+
+test('« Décocher Kiabi » : annuler ne change rien ; seules les pièces à changer sont envoyées', async ({ page }) => {
+  const pieces = PIECES.map((p, i) => ({ ...p, kiabi: i === 0 }));
+  const ecritures = await baseSimulee(page, pieces);
+  await seConnecter(page, '#/analyses');
+  await page.getByRole('button', { name: 'Décocher Kiabi pour les 3 pièces', exact: true }).click();
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.locator('#an-masse')).toBeHidden();
+  expect(ecritures).toEqual([]);
+  await page.getByRole('button', { name: 'Décocher Kiabi pour les 3 pièces', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(page.locator('#an-statut')).toHaveText('Kiabi décoché pour 1 pièce');
+  expect(ecritures).toEqual([{ ref: 'A20261126_100000', corps: { kiabi: false } }]);
+});
