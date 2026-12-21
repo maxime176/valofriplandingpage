@@ -7,6 +7,7 @@ import { carte, fmtDec, tableCroisee } from './ui.js';
 import { galerie, liste } from './page-carton.js';
 import { tableExport } from './export-pieces.js';
 import { textePlateformes } from './saisie.js';
+import { enregistrerSaisie } from './supabase.js';
 
 /** @typedef {ReturnType<typeof import('./core.js').createGisement>} Gisement */
 /** @typedef {import('./filtres-ui.js').Etat} Etat */
@@ -59,7 +60,30 @@ export function monterAnalyses(root, g, signal, etat) {
     const el = /** @type {HTMLInputElement} */ (ev.target);
     if (el.id === 'an-min') { etatPage.minMarques = Math.max(1, Number(el.value) || 1); afficher(); }
     if (el.id === 'an-cumul') { etatPage.cumul = el.checked; afficher(); }
+    if (el.dataset.kiabi) enregistrerKiabi(root, g, el);
   }, { signal });
+}
+
+/**
+ * Enregistre aussitôt la case Kiabi d'une ligne de la liste des pièces ; en cas d'échec, la case revient.
+ * @param {HTMLElement} root @param {Gisement} g @param {HTMLInputElement} caseKiabi
+ */
+async function enregistrerKiabi(root, g, caseKiabi) {
+  const ref = /** @type {string} */ (caseKiabi.dataset.kiabi);
+  const kiabi = caseKiabi.checked;
+  const statut = /** @type {HTMLElement} */ (root.querySelector('#an-statut'));
+  caseKiabi.disabled = true;
+  statut.textContent = 'Enregistrement…';
+  try {
+    const modifieLe = await enregistrerSaisie(ref, { kiabi });
+    g.appliquerSaisie(ref, { kiabi }, modifieLe);
+    statut.textContent = `Kiabi enregistré pour ${ref}`;
+  } catch (e) {
+    caseKiabi.checked = !kiabi;
+    statut.textContent = e instanceof Error ? e.message : String(e);
+  } finally {
+    caseKiabi.disabled = false;
+  }
 }
 
 /**
@@ -121,6 +145,7 @@ function pieces(ps) {
     <section class="card">
       <div class="cc-barre">
         <h2>${fmtInt.format(ps.length)} pièces <span class="muted">(ordre de scan)</span></h2>
+        <span id="an-statut" class="muted" role="status"></span>
         <div class="fb-units" role="radiogroup" aria-label="Affichage">
           <button type="button" role="radio" data-vue="liste" aria-checked="${etatPage.vue === 'liste'}">Liste</button>
           <button type="button" role="radio" data-vue="galerie" aria-checked="${etatPage.vue === 'galerie'}">Galerie</button>
@@ -216,10 +241,10 @@ function exporter(ps) {
   telechargerCsv('pieces_filtrees.csv',
     ['Référence', 'Lien Trosort', 'Catégorie', 'Sorting reason', 'Type', 'Marque', 'Brand tier', 'Taille', 'Genre', 'Matières', 'Couleurs', 'État',
       'Prix v0', 'Prix v2', 'Confiance', 'Défauts', 'Carton', 'Scannée le', 'Condition manuelle', 'Étape', 'Plateformes', 'Vendu sur',
-      'Prix publication'],
+      'Prix publication', 'Kiabi'],
     ps.map((p) => [p.ref, lienTrosort(p.ref), p.categorie, p.sortingReason, p.type, p.marque, p.brandTier, p.taille, p.genre, p.matieres.join(', '),
       p.couleurs.join(', '), p.etat, p.prixV0, p.prixV2, p.confiance, p.nbDefauts, p.carton, p.scanne, p.saisie.condition_manuelle,
-      p.saisie.etape, textePlateformes(p.saisie.plateformes), p.saisie.vendu_sur, p.saisie.prix_publication]));
+      p.saisie.etape, textePlateformes(p.saisie.plateformes), p.saisie.vendu_sur, p.saisie.prix_publication, p.saisie.kiabi ? 'oui' : 'non']));
 }
 
 /** Export de sauvegarde : toutes les pièces avec leur saisie, noms de colonnes de la base, daté du jour. @param {Gisement} g */

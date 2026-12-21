@@ -9,7 +9,7 @@ import { CHAMPS_SAISIE, CONDITIONS, ETAPES, NON_RENSEIGNE, PLATEFORMES } from '.
 
 /**
  * Données telles que produites par build.py : une table par fichier source.
- * @typedef {{columns: string[], rows: (string | number | null)[][]}} Table
+ * @typedef {{columns: string[], rows: (string | number | boolean | null)[][]}} Table
  * @typedef {{pieces: Table, bales: Table, referentiel: Referentiel}} RawData
  * Pesées réelles de la tonne (kg, tare des chariots déduite) et hypothèses du business model (data/referentiel.json).
  * - `ecremeAvantMachine` : retiré à la main avant la machine ; `creme` : sorties premium, milieu et bas de gamme ;
@@ -57,7 +57,8 @@ import { CHAMPS_SAISIE, CONDITIONS, ETAPES, NON_RENSEIGNE, PLATEFORMES } from '.
  *   categorie?: string[], prix?: Plage, genre?: string[], type?: string[], taille?: string[],
  *   marque?: string[], brandTier?: string[], matiere?: string[], etat?: string[], defauts?: string[],
  *   nbDefauts?: Plage, couleur?: string[], carton?: string[], dateScan?: [string | null, string | null], validePar?: string[],
- *   confiance?: Plage, etape?: string[], conditionManuelle?: string[], plateformes?: string[], venduSur?: string[]
+ *   confiance?: Plage, etape?: string[], conditionManuelle?: string[], plateformes?: string[], venduSur?: string[],
+ *   kiabi?: string[]
  * }} Filtres
  * @typedef {[number | null, number | null]} Plage
  * @typedef {keyof Filtres} CleFiltre
@@ -238,6 +239,7 @@ export const DIMENSIONS = [
   { cle: 'taille', libelle: 'Taille', sorte: 'multi', prioritaire: true, valeurs: (p) => p.taille },
   filtreSuivi('etape', 'Étape', 'etape', ETAPES, true),
   filtreSuivi('conditionManuelle', 'Condition manuelle', 'condition_manuelle', CONDITIONS, true),
+  { cle: 'kiabi', libelle: 'Kiabi', sorte: 'multi', prioritaire: true, liste: ['oui', 'non'], valeurs: (p) => (p.saisie.kiabi ? 'oui' : 'non') },
   { cle: 'marque', libelle: 'Marque', sorte: 'multi', prioritaire: false, valeurs: (p) => p.marque },
   { cle: 'brandTier', libelle: 'Brand tier', sorte: 'multi', prioritaire: false, valeurs: (p) => p.brandTier },
   { cle: 'matiere', libelle: 'Matière', sorte: 'auMoinsUne', prioritaire: false, valeurs: (p) => p.matieres },
@@ -376,7 +378,9 @@ export function createGisement(data) {
       sortingNbr: nombre(v('sorting_nbr')),
       soufflerie: 0, recategorise: false, bale: null, aVerifier: false, baleSuivante: null, baleOrigine: null, carton: '',
       // Suivi et publication, saisis dans la fiche (null = non renseigné).
-      saisie: /** @type {import('./saisie.js').Saisie} */ (/** @type {unknown} */ (Object.fromEntries(CHAMPS_SAISIE.map((c) => [c, v(c) ?? null])))),
+      // Kiabi : oui ou non, jamais vide (une pièce sans valeur n'est pas Kiabi).
+      saisie: /** @type {import('./saisie.js').Saisie} */ (/** @type {unknown} */ (Object.fromEntries(CHAMPS_SAISIE.map((c) =>
+        [c, c === 'kiabi' ? v(c) === true : v(c) ?? null])))),
       modifieLe: v('modifie_le') == null ? null : String(v('modifie_le')),
       // Valeurs brutes du scan, pour l'export de sauvegarde.
       scan: Object.fromEntries(colonnesScan.map((c) => [c, /** @type {string | number | null} */ (v(c))])),
@@ -418,7 +422,7 @@ export function createGisement(data) {
     ...SOUFFLERIES.map((s) => ({
       id: `en-cours-${s.num}`, valeurFiltre: libelleCarton(null, s.num), bale: null, soufflerie: s.num,
       libelleSelecteur: libelleCarton(null, s.num), titre: libelleCarton(null, s.num),
-      nomFichier: `carton_en_cours_${s.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}.csv`,
+      nomFichier: `carton_en_cours_${s.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}.csv`,
     })),
   ];
   /** @type {Map<string, ReturnType<typeof calculerContenu>>} */

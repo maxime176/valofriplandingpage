@@ -48,3 +48,19 @@ test('les filtres de suivi proposent toutes les valeurs de la liste, comptes à 
   assert.deepEqual(g.options('plateformes').map((o) => `${o.valeur}:${o.pieces}`),
     ['non renseigné:1', 'Vinted:2', 'Vestiaire Collectif:0', 'Beebs:1', 'Le Bon Coin:0']);
 });
+
+test('filtre Kiabi : oui / non ; une pièce sans valeur compte comme « non »', () => {
+  const g = createGisement({
+    pieces: {
+      columns: ['ref', 'scanned', 'sorting_reason', 'price_v0', 'kiabi'],
+      rows: [['K1', '2026-11-26 10:00:00', 'x', 10, true], ['K2', '2026-11-26 09:00:00', 'x', 4, false], ['K3', '2026-11-26 08:00:00', 'x', 6, null]],
+    },
+    bales: { columns: ['bale_serial', 'blower', 'bale', 'sealed_at', 'items', 'closed_by', 'scenario'], rows: [] },
+    referentiel: /** @type {any} */ ({ pesees: { ecremeAvantMachine: {}, creme: {}, misDeCote: 0, ecremeMachine: {} }, hypotheses: {} }),
+  });
+  assert.deepEqual(refs(g.filtrer({ kiabi: ['oui'] })), ['K1']);
+  assert.deepEqual(refs(g.filtrer({ kiabi: ['non'] })), ['K2', 'K3']);
+  assert.equal(g.piece('K3')?.saisie.kiabi, false);
+  g.appliquerSaisie('K2', { kiabi: true }, '2026-12-21T20:00:00+00:00');
+  assert.deepEqual(refs(g.filtrer({ kiabi: ['oui'] })), ['K1', 'K2']);
+});

@@ -33,12 +33,13 @@ function champ(nom, libelle, valeur, attrs = '') {
     <input id="sv-${nom}" name="${nom}" type="text" value="${esc(valeur ?? '')}" ${attrs}>`;
 }
 
-/** Étape et condition manuelle en étiquettes, pour les listes de pièces. @param {Piece} p */
+/** Étape, condition manuelle et Kiabi en étiquettes, pour les listes de pièces. @param {Piece} p */
 export function etiquettesSuivi(p) {
-  const { etape, condition_manuelle: condition } = p.saisie;
-  if (!etape && !condition) return '<span class="muted">–</span>';
+  const { etape, condition_manuelle: condition, kiabi } = p.saisie;
+  if (!etape && !condition && !kiabi) return '<span class="muted">–</span>';
   return [etape && `<span class="tag">${esc(etape)}</span>`,
-    condition && `<span class="tag${condition === 'ok' ? '' : ' tag-alerte'}">${esc(condition)}</span>`].filter(Boolean).join(' ');
+    condition && `<span class="tag${condition === 'ok' ? '' : ' tag-alerte'}">${esc(condition)}</span>`,
+    kiabi && '<span class="tag">Kiabi</span>'].filter(Boolean).join(' ');
 }
 
 /** HTML du bloc pour cette pièce. @param {Piece} p */
@@ -57,6 +58,10 @@ export function suivi(p) {
           ${PLATEFORMES.map((pl) => `<label><input type="checkbox" name="plateformes" value="${esc(pl)}"${s.plateformes?.includes(pl) ? ' checked' : ''}> ${esc(pl)}</label>`).join('')}
         </div>
         ${choix('vendu_sur', 'Vendu sur', PLATEFORMES, s.vendu_sur)}
+        <span class="sv-libelle" id="sv-kiabi">Kiabi</span>
+        <div class="sv-cases" role="group" aria-labelledby="sv-kiabi">
+          <label><input type="checkbox" name="kiabi" value="oui"${s.kiabi ? ' checked' : ''}> Pièce Kiabi</label>
+        </div>
         ${champ('titre', 'Titre', s.titre)}
         ${champ('categorie_vinted', 'Catégorie_vinted', s.categorie_vinted)}
         <label for="sv-description">Description</label>
@@ -83,7 +88,7 @@ function lireFormulaire(form) {
   return {
     condition_manuelle: t('condition_manuelle'), etape: t('etape'), plateformes: d.getAll('plateformes').map(String),
     vendu_sur: t('vendu_sur'), chemin_photos: t('chemin_photos'), titre: t('titre'), description: t('description'),
-    categorie_vinted: t('categorie_vinted'), prix_publication: t('prix_publication'),
+    categorie_vinted: t('categorie_vinted'), prix_publication: t('prix_publication'), kiabi: d.get('kiabi') === 'oui',
   };
 }
 

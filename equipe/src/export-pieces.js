@@ -7,7 +7,7 @@ import { CHAMPS_SAISIE, textePlateformes } from './saisie.js';
 
 /**
  * Toutes les pièces, quels que soient les filtres, avec leur saisie à jour.
- * Les plateformes sont écrites « Vinted, Beebs ».
+ * Les plateformes sont écrites « Vinted, Beebs », Kiabi « true » ou « false » (comme dans la base).
  * @param {Gisement} g
  * @returns {{entetes: string[], lignes: (string | number | null)[][]}}
  */
@@ -17,7 +17,8 @@ export function tableExport(g) {
     entetes: [...scan, ...CHAMPS_SAISIE, 'modifie_le'],
     lignes: g.filtrer({}).map((p) => [
       ...scan.map((c) => p.scan[c] ?? null),
-      ...CHAMPS_SAISIE.map((c) => (c === 'plateformes' ? textePlateformes(p.saisie.plateformes) : p.saisie[c])),
+      ...CHAMPS_SAISIE.map((c) => (c === 'plateformes' ? textePlateformes(p.saisie.plateformes)
+        : c === 'kiabi' ? String(p.saisie.kiabi) : p.saisie[c])),
       p.modifieLe,
     ]),
   };

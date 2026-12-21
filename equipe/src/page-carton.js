@@ -106,10 +106,11 @@ function resultat(g) {
  * @param {Piece[]} pieces @param {{carton?: boolean, suiviEnColonnes?: boolean}} [opts]
  */
 export function liste(pieces, { carton = false, suiviEnColonnes = false } = {}) {
-  const enteteSuivi = suiviEnColonnes ? '<th>Condition manuelle</th><th>Étape</th><th>Plateformes</th>' : '<th>Suivi</th>';
-  /** @param {Piece} p */
+  const enteteSuivi = suiviEnColonnes ? '<th>Condition manuelle</th><th>Étape</th><th>Plateformes</th><th>Kiabi</th>' : '<th>Suivi</th>';
+  /** Colonnes de suivi ; la case Kiabi s'enregistre aussitôt (page-analyses.js). @param {Piece} p */
   const celluleSuivi = (p) => (suiviEnColonnes
     ? [p.saisie.condition_manuelle, p.saisie.etape, textePlateformes(p.saisie.plateformes)].map((v) => `<td>${v ? esc(v) : '<span class="muted">–</span>'}</td>`).join('')
+      + `<td class="cc-kiabi"><input type="checkbox" data-kiabi="${esc(p.ref)}" aria-label="Kiabi ${esc(p.ref)}"${p.saisie.kiabi ? ' checked' : ''}></td>`
     : `<td>${etiquettesSuivi(p)}</td>`);
   return `
     <div class="table-defile">

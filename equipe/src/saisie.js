@@ -2,13 +2,14 @@
 // Aucun accès au DOM ni à la base : testé tel quel dans Node.
 
 /**
- * Valeurs du formulaire, telles que le navigateur les donne (textes ; cases cochées pour les plateformes).
+ * Valeurs du formulaire, telles que le navigateur les donne (textes ; cases cochées pour les plateformes et Kiabi).
  * @typedef {{condition_manuelle: string, etape: string, plateformes: string[], vendu_sur: string,
- *   chemin_photos: string, titre: string, description: string, categorie_vinted: string, prix_publication: string}} Formulaire
- * Saisie d'une pièce, telle que la base la stocke : null = non renseigné.
+ *   chemin_photos: string, titre: string, description: string, categorie_vinted: string, prix_publication: string,
+ *   kiabi: boolean}} Formulaire
+ * Saisie d'une pièce, telle que la base la stocke : null = non renseigné ; `kiabi` vaut toujours oui ou non.
  * @typedef {{condition_manuelle: string | null, etape: string | null, plateformes: string[] | null,
  *   vendu_sur: string | null, chemin_photos: string | null, titre: string | null, description: string | null,
- *   categorie_vinted: string | null, prix_publication: number | null}} Saisie
+ *   categorie_vinted: string | null, prix_publication: number | null, kiabi: boolean}} Saisie
  */
 
 /** Valeur proposée par les filtres pour un champ vide. */
@@ -24,7 +25,7 @@ export const PLATEFORMES = ['Vinted', 'Vestiaire Collectif', 'Beebs', 'Le Bon Co
 
 /** Les champs de saisie, dans l'ordre de la fiche (= colonnes de la table `pieces`). @type {(keyof Saisie)[]} */
 export const CHAMPS_SAISIE = ['condition_manuelle', 'etape', 'plateformes', 'vendu_sur', 'chemin_photos',
-  'titre', 'description', 'categorie_vinted', 'prix_publication'];
+  'titre', 'description', 'categorie_vinted', 'prix_publication', 'kiabi'];
 
 /**
  * Lit le formulaire. `erreurs` associe un champ à son message ; vide si tout est valide.
@@ -55,6 +56,7 @@ export function lireSaisie(f) {
       description: texte(f.description),
       categorie_vinted: texte(f.categorie_vinted),
       prix_publication: prixCentimes,
+      kiabi: f.kiabi,
     },
     erreurs,
   };
