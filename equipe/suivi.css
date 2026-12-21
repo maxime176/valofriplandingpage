@@ -23,3 +23,5 @@
 .an-exports { display: flex; flex-wrap: wrap; gap: 8px; }
 .lien-trosort { margin-left: 4px; text-decoration: none; color: var(--muted); }
 .lien-trosort:hover { color: var(--teal); }
+.cc-kiabi { text-align: center; }
+.cc-kiabi input { width: 20px; height: 20px; margin: 0; accent-color: var(--teal); cursor: pointer; }
