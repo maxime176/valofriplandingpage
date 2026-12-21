@@ -222,7 +222,7 @@ function pieces(ps) {
         <button type="button" class="bouton bouton-inline" id="an-masse-confirmer">Confirmer</button>
         <button type="button" class="bouton bouton-inline" id="an-masse-annuler">Annuler</button>
       </div>
-      ${etatPage.vue === 'galerie' ? galerie(vues, { kiabi: true }) : liste(vues, { carton: true, suiviEnColonnes: true })}
+      ${etatPage.vue === 'galerie' ? galerie(vues, { carton: true, kiabi: true }) : liste(vues, { carton: true, suiviEnColonnes: true })}
       ${reste > 0 ? `<p class="plus"><button type="button" class="bouton bouton-inline" id="an-plus">Afficher ${fmtInt.format(Math.min(PAR_PAGE, reste))} pièces de plus</button>
         <span class="muted">${fmtInt.format(vues.length)} affichées sur ${fmtInt.format(tri.length)}</span></p>` : ''}
     </section>`;
