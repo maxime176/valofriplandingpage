@@ -6,7 +6,7 @@ import { changements, CONDITIONS, lireSaisie } from '../../equipe/src/saisie.js'
 /** Formulaire vide, tel que le navigateur le renvoie pour une fiche jamais remplie. */
 const VIDE = {
   condition_manuelle: '', etape: '', plateformes: [], vendu_sur: '', chemin_photos: '',
-  titre: '', description: '', categorie_vinted: '', prix_publication: '',
+  titre: '', description: '', categorie_vinted: '', prix_publication: '', kiabi: false,
 };
 
 test('un prix tapé avec une virgule devient un nombre', () => {
@@ -19,7 +19,7 @@ test('un champ vide ou fait d’espaces est « non renseigné », un texte est r
   const { saisie } = lireSaisie({ ...VIDE, titre: '   ', categorie_vinted: '  Femme > Robes ' });
   assert.deepEqual(saisie, {
     condition_manuelle: null, etape: null, plateformes: null, vendu_sur: null, chemin_photos: null,
-    titre: null, description: null, categorie_vinted: 'Femme > Robes', prix_publication: null,
+    titre: null, description: null, categorie_vinted: 'Femme > Robes', prix_publication: null, kiabi: false,
   });
 });
 
@@ -58,4 +58,12 @@ test('les conditions proposées sont celles que la base accepte (dernière migra
     for (const m of sql.matchAll(/condition_manuelle\s+in\s*\(([^)]*)\)/g)) derniere = m[1];
   }
   assert.deepEqual([...(derniere ?? '').matchAll(/'([^']*)'/g)].map((m) => m[1]), CONDITIONS);
+});
+
+test('la case Kiabi se lit en oui / non et ne s’envoie que si elle change', () => {
+  const avant = lireSaisie(VIDE).saisie;
+  const coche = lireSaisie({ ...VIDE, kiabi: true }).saisie;
+  assert.equal(coche.kiabi, true);
+  assert.deepEqual(changements(avant, coche), { kiabi: true });
+  assert.deepEqual(changements(coche, lireSaisie({ ...VIDE, kiabi: true }).saisie), {});
 });

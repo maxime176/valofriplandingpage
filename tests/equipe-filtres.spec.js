@@ -95,3 +95,47 @@ test('Analyses > Pièces : la référence ouvre la fiche de la pièce ; la fiche
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Analyses' })).toBeVisible();
 });
+
+// --- Kiabi : case dans la fiche et dans Analyses > Pièces, filtre partout ---------------------------
+
+test('la fiche a une case Kiabi, enregistrée avec le reste', async ({ page }) => {
+  const ecritures = await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/recherche');
+  await page.getByLabel('Référence').fill('A20261126_080000');
+  await page.getByLabel('Référence').press('Enter');
+  const suivi = page.getByRole('region', { name: 'Suivi et publication' });
+  const kiabi = suivi.getByRole('checkbox', { name: 'Kiabi' });
+  await expect(kiabi).not.toBeChecked();
+  await kiabi.check();
+  await suivi.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(suivi.getByRole('status')).toHaveText('Enregistré');
+  expect(ecritures).toEqual([{ ref: 'A20261126_080000', corps: { kiabi: true } }]);
+});
+
+test('Analyses > Pièces : la case Kiabi s’enregistre aussitôt, et le filtre Kiabi la retrouve', async ({ page }) => {
+  const ecritures = await baseSimulee(page, PIECES);
+  await seConnecter(page, '#/analyses');
+  const tableau = page.getByRole('table');
+  await expect(tableau.getByRole('columnheader', { name: 'Kiabi', exact: true })).toBeVisible();
+  const caseB = tableau.getByRole('checkbox', { name: 'Kiabi A20261126_090000' });
+  await caseB.check();
+  await expect(page.locator('#an-statut')).toHaveText('Kiabi enregistré pour A20261126_090000');
+  expect(ecritures).toEqual([{ ref: 'A20261126_090000', corps: { kiabi: true } }]);
+
+  await cocher(page, 'Kiabi', 'oui');
+  await expect(tableau.getByRole('row')).toHaveCount(2); // en-tête + la pièce Kiabi
+  await expect(tableau.getByRole('checkbox', { name: 'Kiabi A20261126_090000' })).toBeChecked();
+
+  // Le filtre vaut aussi sur les autres pages.
+  await page.getByRole('link', { name: 'La tonne', exact: true }).click();
+  await expect(page.locator('#filterbar')).toContainText('1 pièce');
+});
+
+test('Analyses > Pièces : si l’enregistrement échoue, la case revient et un message s’affiche', async ({ page }) => {
+  await baseSimulee(page, PIECES, { echec: true });
+  await seConnecter(page, '#/analyses');
+  const caseA = page.getByRole('table').getByRole('checkbox', { name: 'Kiabi A20261126_100000' });
+  await caseA.check();
+  await expect(page.locator('#an-statut')).toContainText('Enregistrement impossible');
+  await expect(caseA).not.toBeChecked();
+});
